@@ -35,7 +35,7 @@ struct CheckStatusSection: View {
                 }
             } else if !check.isRunnable {
                 cannotRunView
-                actionRow(showFix: false)
+                actionRow(showFix: false, showAuthorize: check.requiresHelper)
             } else {
                 HStack {
                     Text("Status:")
@@ -149,7 +149,7 @@ struct CheckStatusSection: View {
 
     // MARK: - Actions
 
-    private func actionRow(showFix: Bool) -> some View {
+    private func actionRow(showFix: Bool, showAuthorize: Bool = false) -> some View {
         HStack {
             if showFix {
                 Button {
@@ -164,8 +164,19 @@ struct CheckStatusSection: View {
                     .controlSize(.small)
                     .padding(.trailing, 4)
             }
+            if showAuthorize {
+                Button("Authorize", action: authorize)
+                    .disabled(isRechecking)
+            }
             Button("Check again", action: recheck)
                 .disabled(isRechecking)
+        }
+    }
+
+    private func authorize() {
+        Task { @MainActor in
+            await HelperToolManager().manageHelperTool(action: .install)
+            recheck()
         }
     }
 
