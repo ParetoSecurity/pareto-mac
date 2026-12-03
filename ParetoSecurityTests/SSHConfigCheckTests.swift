@@ -148,6 +148,54 @@ class SSHConfigCheckTests: XCTestCase {
         XCTAssertEqual(SSHHostKeyVerificationCheck.evaluate(sshG: output), true)
     }
 
+    // MARK: - Post-quantum key exchange
+
+    private func kex(_ algorithms: String) -> Bool? {
+        SSHPostQuantumKeyExchangeCheck.evaluate(sshG: "kexalgorithms \(algorithms)\n")
+    }
+
+    /// Stock macOS 26 moves ecdh-sha2-nistp256 to the front of the list.
+    func testDefaultMacOS26ConfigPrefersClassicalKeyExchange() {
+        XCTAssertEqual(SSHPostQuantumKeyExchangeCheck.evaluate(sshG: Self.defaultConfig), false)
+    }
+
+    func testPostQuantumKeyExchangeFirstPasses() {
+        // OpenSSH 10 defaults
+        XCTAssertEqual(kex("mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com," +
+                "curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256"), true)
+        // OpenSSH 9.0 to 9.8 defaults
+        XCTAssertEqual(kex("sntrup761x25519-sha512@openssh.com,curve25519-sha256,ecdh-sha2-nistp256"), true)
+        // "KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com" on stock macOS 26
+        XCTAssertEqual(kex("mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com,ecdh-sha2-nistp256," +
+                "sntrup761x25519-sha512,curve25519-sha256"), true)
+        XCTAssertEqual(kex("mlkem768x25519-sha256"), true)
+    }
+
+    func testClassicalKeyExchangeFirstFails() {
+        XCTAssertEqual(kex("ecdh-sha2-nistp256,mlkem768x25519-sha256,sntrup761x25519-sha512"), false)
+        XCTAssertEqual(kex("curve25519-sha256,curve25519-sha256@libssh.org,ecdh-sha2-nistp256"), false)
+        // ML-KEM alone at the front still negotiates ecdh with servers that only know sntrup761
+        XCTAssertEqual(kex("mlkem768x25519-sha256,ecdh-sha2-nistp256,sntrup761x25519-sha512@openssh.com"), false)
+    }
+
+    func testMissingKeyExchangeListIsNotEvaluated() {
+        XCTAssertNil(SSHPostQuantumKeyExchangeCheck.evaluate(sshG: ""))
+        XCTAssertNil(SSHPostQuantumKeyExchangeCheck.evaluate(sshG: "kexalgorithms \nforwardagent no"))
+    }
+
+    func testKeyExchangeFromConfigFile() throws {
+        let classical = try sshConfig("KexAlgorithms curve25519-sha256,ecdh-sha2-nistp256\n")
+        let check = SSHPostQuantumKeyExchangeCheck(sshConfigProvider: classical)
+        XCTAssertFalse(check.checkPasses())
+        XCTAssertFalse(check.hasError)
+
+        let named = try sshConfig("Host old.example.com\n  KexAlgorithms diffie-hellman-group14-sha256\n")
+        let unrelated = SSHPostQuantumKeyExchangeCheck(sshConfigProvider: named)
+        let stock = SSHPostQuantumKeyExchangeCheck(sshConfigProvider: { SSHConfigCheck.readSSHConfig(configFile: "/dev/null") })
+        XCTAssertEqual(unrelated.checkPasses(), stock.checkPasses())
+        XCTAssertFalse(unrelated.hasError)
+    }
+
     // MARK: - ssh -G with a config file
 
     func testSettingsForOneHostPass() throws {
