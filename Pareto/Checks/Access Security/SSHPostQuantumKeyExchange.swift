@@ -10,7 +10,7 @@ import Foundation
 class SSHPostQuantumKeyExchangeCheck: SSHConfigCheck {
     static let sharedInstance = SSHPostQuantumKeyExchangeCheck()
 
-    /// Hybrid post-quantum key exchange families OpenSSH ships: ML-KEM (10.0+) and sntrup761 (9.0+).
+    /// Hybrid post-quantum key exchange families OpenSSH ships: ML-KEM (9.9+) and sntrup761 (9.0+).
     static let postQuantumFamilies = ["mlkem", "sntrup761"]
 
     override var UUID: String {
