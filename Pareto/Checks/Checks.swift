@@ -37,6 +37,7 @@ class Claims: ObservableObject {
                 SSHKeysStrengthCheck.sharedInstance,
                 SSHAgentForwardingCheck.sharedInstance,
                 SSHHostKeyVerificationCheck.sharedInstance,
+                SSHPostQuantumKeyExchangeCheck.sharedInstance,
                 PlaintextCredentialsCheck.sharedInstance,
                 PasswordAfterSleepCheck.sharedInstance,
                 NoUnusedUsers.sharedInstance,

@@ -26,6 +26,7 @@ enum Cipher: String {
     case ECDSA_SK = "ECDSA-SK"
     case DSA
     case RSA
+    case MLDSA44_ED25519 = "MLDSA44-ED25519"
 }
 
 struct KeyInfo: Equatable, ExpressibleByStringLiteral {
@@ -102,6 +103,8 @@ class SSHKeysStrengthCheck: SSHCheck {
             info.strength >= 256 // security keys only support P-256
         case .ED25519, .ED25519_SK:
             info.strength >= 256 // recommended
+        case .MLDSA44_ED25519:
+            true // hybrid post-quantum key, only comes in one size
         }
     }
 

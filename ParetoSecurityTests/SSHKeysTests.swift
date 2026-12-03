@@ -43,6 +43,18 @@ class SSHKeysTests: XCTestCase {
         XCTAssertTrue(SSHKeysStrengthCheck.isKeyStrong(info))
     }
 
+    /// Captured from `ssh-keygen -l -f` on a key made with `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.5p1).
+    func testMLDSAHybridKeyIsStrong() {
+        let info = KeyInfo(stringLiteral: "256 SHA256:6xijBZNbjBDmDexk8y0jnxIhoyisJJy138XaH3DxAHo test (MLDSA44-ED25519)")
+        XCTAssertEqual(info.cipher, .MLDSA44_ED25519)
+        XCTAssertTrue(SSHKeysStrengthCheck.isKeyStrong(info))
+    }
+
+    func testUnknownKeyTypeIsNotStrong() {
+        let info = KeyInfo(stringLiteral: "256 SHA256:6xijBZNbjBDmDexk8y0jnxIhoyisJJy138XaH3DxAHo test (FUTURE-KEY)")
+        XCTAssertFalse(SSHKeysStrengthCheck.isKeyStrong(info))
+    }
+
     func testECDSAKeyRequires521Bits() {
         let weak = KeyInfo(stringLiteral: "256 SHA256:taL8G9YFkBGfA+ayt1vwRe7e27gDf4nxCAuaXGPqBoA test (ECDSA)")
         let strong = KeyInfo(stringLiteral: "521 SHA256:taL8G9YFkBGfA+ayt1vwRe7e27gDf4nxCAuaXGPqBoA test (ECDSA)")
