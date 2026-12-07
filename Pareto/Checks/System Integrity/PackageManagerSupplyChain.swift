@@ -17,7 +17,7 @@ class PackageManagerSupplyChainCheck: ParetoCheck {
 
     /// A release younger than this is considered "too new to trust". Every
     /// per-manager threshold and message derives from this one policy value.
-    private static let minimumCooldownSeconds = 604_800
+    private static let minimumCooldownSeconds = 172_800
     private static let minimumCooldownDays = minimumCooldownSeconds / 86400
     private static let minimumCooldownMinutes = minimumCooldownSeconds / 60
 
@@ -324,7 +324,7 @@ class PackageManagerSupplyChainCheck: ParetoCheck {
                 binaries: ["uv"],
                 validate: { contents, _ in Self.validateUv(contents) },
                 missingDetail: { display in "\(display) is missing" },
-                passingDetail: { _ in "~/.config/uv/uv.toml excludes Python packages newer than 7 days" }
+                passingDetail: { _ in "~/.config/uv/uv.toml excludes Python packages newer than \(Self.minimumCooldownDays) days" }
             ),
             ManagerConfig(
                 candidates: [homeCandidate(".pypirc")],

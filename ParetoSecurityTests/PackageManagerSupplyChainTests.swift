@@ -64,19 +64,19 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         # npm accepts standard ini comments
-        min-release-age=7 # trailing comment
+        min-release-age=2 # trailing comment
         save-exact=true ; trailing comment
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
         try """
-        minimumReleaseAge: 10080
+        minimumReleaseAge: 2880
         """.write(to: pnpmDirectory.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         try """
         [install]
-        minimumReleaseAge = 604800
+        minimumReleaseAge = 172800
         """.write(to: temporaryDirectory.appendingPathComponent(".bunfig.toml"), atomically: true, encoding: .utf8)
         try """
         [pip]
-        exclude-newer = "7 days"
+        exclude-newer = "2 days"
         """.write(to: uvDirectory.appendingPathComponent("uv.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [], packageManagerVersions: ["npm": "11.14.0"])
@@ -86,7 +86,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         - ~/.npmrc delays npm-compatible package releases
         - ~/Library/Preferences/pnpm/config.yaml delays pnpm package releases
         - ~/.bunfig.toml delays Bun package releases
-        - ~/.config/uv/uv.toml excludes Python packages newer than 7 days
+        - ~/.config/uv/uv.toml excludes Python packages newer than 2 days
         """)
     }
 
@@ -99,20 +99,20 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=6
-        minimum-release-age=10079
+        min-release-age=1
+        minimum-release-age=2879
         save-exact=false
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
         try """
-        minimumReleaseAge: 10079
+        minimumReleaseAge: 2879
         """.write(to: pnpmDirectory.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         try """
         [install]
-        minimumReleaseAge = 604799
+        minimumReleaseAge = 172799
         """.write(to: temporaryDirectory.appendingPathComponent(".bunfig.toml"), atomically: true, encoding: .utf8)
         try """
         [pip]
-        exclude-newer = "6d"
+        exclude-newer = "1d"
         """.write(to: uvDirectory.appendingPathComponent("uv.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
@@ -121,7 +121,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         XCTAssertFalse(check.checkPasses())
         XCTAssertEqual(failures.count, 4)
-        XCTAssertTrue(failures.contains("~/Library/Preferences/pnpm/config.yaml minimumReleaseAge is below 10080 minutes"))
+        XCTAssertTrue(failures.contains("~/Library/Preferences/pnpm/config.yaml minimumReleaseAge is below 2880 minutes"))
     }
 
     func testPackageManagerSupplyChainPassesWithExplicitSaveExactFalse() throws {
@@ -130,7 +130,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=7
+        min-release-age=2
         save-exact=false
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -146,7 +146,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=7
+        min-release-age=2
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
@@ -161,7 +161,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimum-release-age=10080
+        minimum-release-age=2880
         save-exact=true
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -177,7 +177,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimum-release-age=10080
+        minimum-release-age=2880
         save-exact=true
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -197,7 +197,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=7
+        min-release-age=2
         save-exact=true
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -217,7 +217,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=7
+        min-release-age=2
         save-exact=true
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -237,7 +237,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=7
+        min-release-age=2
         save-exact=true
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -257,7 +257,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        min-release-age=7
+        min-release-age=2
         save-exact=true
         """.write(to: temporaryDirectory.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
 
@@ -378,7 +378,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         let apple = try appleBundledDirectory(in: home, binaries: ["pip3"])
         let pipConfig = home.appendingPathComponent(".config/pip")
         try FileManager.default.createDirectory(at: pipConfig, withIntermediateDirectories: true)
-        try "[install]\nuploaded-prior-to = P7D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
+        try "[install]\nuploaded-prior-to = P2D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
         let check = PackageManagerSupplyChainCheck(
             homeDirectory: home,
             installedBinaries: ["pip3"],
@@ -395,7 +395,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         let apple = try appleBundledDirectory(in: home, binaries: ["pip3"])
         let pipConfig = home.appendingPathComponent(".config/pip")
         try FileManager.default.createDirectory(at: pipConfig, withIntermediateDirectories: true)
-        try "[install]\nuploaded-prior-to = P6D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
+        try "[install]\nuploaded-prior-to = P1D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
         let check = PackageManagerSupplyChainCheck(
             homeDirectory: home,
             installedBinaries: ["pip3"],
@@ -404,7 +404,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         )
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/pip/pip.conf uploaded-prior-to is below 7 days; set it to at least P7D")
+        XCTAssertEqual(check.details, "- ~/.config/pip/pip.conf uploaded-prior-to is below 2 days; set it to at least P2D")
     }
 
     func testUserInstalledCopyNextToAppleBundledOneIsStillChecked() throws {
@@ -413,7 +413,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         try writeExecutables(["pip3", "bundle"], in: home.appendingPathComponent(".pyenv/shims"))
         let pipConfig = home.appendingPathComponent(".config/pip")
         try FileManager.default.createDirectory(at: pipConfig, withIntermediateDirectories: true)
-        try "[install]\nuploaded-prior-to = P7D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
+        try "[install]\nuploaded-prior-to = P2D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
         let check = PackageManagerSupplyChainCheck(
             homeDirectory: home,
             installedBinaries: ["pip3", "bundle"],
@@ -451,9 +451,9 @@ class PackageManagerSupplyChainTests: XCTestCase {
             try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: pipConfig, withIntermediateDirectories: true)
             if binary == "npm" {
-                try "min-release-age=7\nsave-exact=true\n".write(to: home.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
+                try "min-release-age=2\nsave-exact=true\n".write(to: home.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
             } else {
-                try "[install]\nuploaded-prior-to=P7D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
+                try "[install]\nuploaded-prior-to=P2D\n".write(to: pipConfig.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
             }
             let executable = bin.appendingPathComponent(binary)
             try "#!/bin/sh\n/usr/bin/touch '\(marker.path)'\necho '99.0.0' >&2\nexit 7\n"
@@ -470,7 +470,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
     func testVersionDependentConfigCannotPassWithUndiscoveredBinary() throws {
         let home = try temporaryHome()
-        try "min-release-age=7\nsave-exact=true\n".write(to: home.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
+        try "min-release-age=2\nsave-exact=true\n".write(to: home.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
         let check = PackageManagerSupplyChainCheck(homeDirectory: home, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
@@ -482,7 +482,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         let home = try temporaryHome()
         let bin = home.appendingPathComponent(".local/bin")
         try writeExecutables(["yarn"], in: bin)
-        try "npmMinimalAgeGate: 7d\n".write(to: home.appendingPathComponent(".yarnrc.yml"), atomically: true, encoding: .utf8)
+        try "npmMinimalAgeGate: 2d\n".write(to: home.appendingPathComponent(".yarnrc.yml"), atomically: true, encoding: .utf8)
         let check = PackageManagerSupplyChainCheck(homeDirectory: home, installedBinaries: ["yarn"], systemInstallPrefixes: [])
         let yarn = (bin.appendingPathComponent("yarn").path as NSString).abbreviatingWithTildeInPath
 
@@ -492,15 +492,15 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
     func testAllVersionGatedManagersCanPassWithSandboxedCommands() throws {
         let fixtures: [(String, String, String)] = [
-            ("npm", ".npmrc", "min-release-age=7\nsave-exact=true\n"),
-            ("yarn", ".yarnrc.yml", "npmMinimalAgeGate: 7d\n"),
-            ("pip", ".config/pip/pip.conf", "[install]\nuploaded-prior-to=P7D\n"),
-            ("pip3", ".config/pip/pip.conf", "[install]\nuploaded-prior-to=P7D\n"),
-            ("poetry", ".config/pypoetry/config.toml", "[solver]\nmin-release-age=7\n"),
-            ("pdm", ".config/pdm/config.toml", "[strategy]\nexclude-newer=\"7d\"\n"),
-            ("conda", ".condarc", "solver: classic\nexclude_newer: 7d\n"),
-            ("bundle", ".bundle/config", "BUNDLE_COOLDOWN: 7\n"),
-            ("bundler", ".bundle/config", "BUNDLE_COOLDOWN: 7\n"),
+            ("npm", ".npmrc", "min-release-age=2\nsave-exact=true\n"),
+            ("yarn", ".yarnrc.yml", "npmMinimalAgeGate: 2d\n"),
+            ("pip", ".config/pip/pip.conf", "[install]\nuploaded-prior-to=P2D\n"),
+            ("pip3", ".config/pip/pip.conf", "[install]\nuploaded-prior-to=P2D\n"),
+            ("poetry", ".config/pypoetry/config.toml", "[solver]\nmin-release-age=2\n"),
+            ("pdm", ".config/pdm/config.toml", "[strategy]\nexclude-newer=\"2d\"\n"),
+            ("conda", ".condarc", "solver: classic\nexclude_newer: 2d\n"),
+            ("bundle", ".bundle/config", "BUNDLE_COOLDOWN: 2\n"),
+            ("bundler", ".bundle/config", "BUNDLE_COOLDOWN: 2\n"),
         ]
         for (binary, configPath, config) in fixtures {
             let home = try temporaryHome()
@@ -629,7 +629,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimumReleaseAge: 10080
+        minimumReleaseAge: 2880
         """.write(to: pnpmDirectory.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -649,7 +649,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimumReleaseAge: 10080
+        minimumReleaseAge: 2880
         """.write(to: pnpmDirectory.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["pnpm"])
@@ -667,7 +667,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         ; pnpm 10 writes rc-style config
-        minimum-release-age=10080 # trailing comment
+        minimum-release-age=2880 # trailing comment
         """.write(to: pnpmDirectory.appendingPathComponent("rc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -688,10 +688,10 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimumReleaseAge: 10079
+        minimumReleaseAge: 2879
         """.write(to: pnpmDirectory.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         try """
-        minimum-release-age=10080
+        minimum-release-age=2880
         """.write(to: pnpmDirectory.appendingPathComponent("rc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -711,7 +711,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimum-release-age=10080
+        minimum-release-age=2880
         """.write(to: pnpmDirectory.appendingPathComponent("rc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["pnpm"])
@@ -727,13 +727,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        exclude-newer = "7 days"
+        exclude-newer = "2 days"
         """.write(to: uvDirectory.appendingPathComponent("uv.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["uv"])
 
         XCTAssertTrue(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/uv/uv.toml excludes Python packages newer than 7 days")
+        XCTAssertEqual(check.details, "- ~/.config/uv/uv.toml excludes Python packages newer than 2 days")
     }
 
     func testPackageManagerSupplyChainIgnoresRelativePnpmXDGConfigHome() throws {
@@ -743,7 +743,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        minimumReleaseAge: 10080
+        minimumReleaseAge: 2880
         """.write(to: defaultPnpmDirectory.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -794,7 +794,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        npmMinimalAgeGate: "7d"
+        npmMinimalAgeGate: "2d"
         """.write(to: temporaryDirectory.appendingPathComponent(".yarnrc.yml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -813,7 +813,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        npmMinimalAgeGate: 10080
+        npmMinimalAgeGate: 2880
         """.write(to: temporaryDirectory.appendingPathComponent(".yarnrc.yml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -831,13 +831,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        npmMinimalAgeGate: "6d"
+        npmMinimalAgeGate: "1d"
         """.write(to: temporaryDirectory.appendingPathComponent(".yarnrc.yml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.yarnrc.yml npmMinimalAgeGate is below 7 days; set it to at least 7d or 10080")
+        XCTAssertEqual(check.details, "- ~/.yarnrc.yml npmMinimalAgeGate is below 2 days; set it to at least 2d or 2880")
     }
 
     func testPackageManagerSupplyChainFailsWithLegacyYarn() throws {
@@ -846,7 +846,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        npmMinimalAgeGate: "7d"
+        npmMinimalAgeGate: "2d"
         """.write(to: temporaryDirectory.appendingPathComponent(".yarnrc.yml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -878,7 +878,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [install]
-        uploaded-prior-to = P7D
+        uploaded-prior-to = P2D
         """.write(to: pipDirectory.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -899,13 +899,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [install]
-        uploaded-prior-to = P6D
+        uploaded-prior-to = P1D
         """.write(to: pipDirectory.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/pip/pip.conf uploaded-prior-to is below 7 days; set it to at least P7D")
+        XCTAssertEqual(check.details, "- ~/.config/pip/pip.conf uploaded-prior-to is below 2 days; set it to at least P2D")
     }
 
     func testPackageManagerSupplyChainFailsWithStalePipTimestamp() throws {
@@ -922,7 +922,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/pip/pip.conf uploaded-prior-to is an absolute timestamp that goes stale; set it to a duration like P7D")
+        XCTAssertEqual(check.details, "- ~/.config/pip/pip.conf uploaded-prior-to is an absolute timestamp that goes stale; set it to a duration like P2D")
     }
 
     func testPackageManagerSupplyChainFailsWithOldPip() throws {
@@ -933,7 +933,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [install]
-        uploaded-prior-to = P7D
+        uploaded-prior-to = P2D
         """.write(to: pipDirectory.appendingPathComponent("pip.conf"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -954,7 +954,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [solver]
-        min-release-age = 7
+        min-release-age = 2
         """.write(to: poetryDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -975,13 +975,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [solver]
-        min-release-age = 6
+        min-release-age = 1
         """.write(to: poetryDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/pypoetry/config.toml solver.min-release-age is below 7 days; set it to at least 7")
+        XCTAssertEqual(check.details, "- ~/.config/pypoetry/config.toml solver.min-release-age is below 2 days; set it to at least 2")
     }
 
     func testPackageManagerSupplyChainPassesWithPoetryApplicationSupportConfig() throws {
@@ -992,7 +992,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [solver]
-        min-release-age = 7
+        min-release-age = 2
         """.write(to: poetryDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -1013,7 +1013,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [solver]
-        min-release-age = 7
+        min-release-age = 2
         """.write(to: poetryDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -1045,13 +1045,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [strategy]
-        exclude-newer = "6d"
+        exclude-newer = "1d"
         """.write(to: pdmDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/pdm/config.toml strategy.exclude-newer is below 7 days; set it to at least 7d")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/pdm/config.toml strategy.exclude-newer is below 2 days; set it to at least 2d")
     }
 
     func testPackageManagerSupplyChainPassesWithPdmCooldown() throws {
@@ -1062,7 +1062,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [strategy]
-        exclude-newer = "7d"
+        exclude-newer = "2d"
         """.write(to: pdmDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -1083,13 +1083,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [strategy]
-        exclude-newer = "6d"
+        exclude-newer = "1d"
         """.write(to: pdmDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/pdm/config.toml strategy.exclude-newer is below 7 days; set it to at least 7d")
+        XCTAssertEqual(check.details, "- ~/.config/pdm/config.toml strategy.exclude-newer is below 2 days; set it to at least 2d")
     }
 
     func testPackageManagerSupplyChainPassesWithCondaCooldown() throws {
@@ -1099,7 +1099,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         solver: classic
-        exclude_newer: 7d
+        exclude_newer: 2d
         """.write(to: temporaryDirectory.appendingPathComponent(".condarc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -1119,13 +1119,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         solver: classic
-        exclude_newer: 6d
+        exclude_newer: 1d
         """.write(to: temporaryDirectory.appendingPathComponent(".condarc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.condarc exclude_newer is below 7 days; set it to at least 7d")
+        XCTAssertEqual(check.details, "- ~/.condarc exclude_newer is below 2 days; set it to at least 2d")
     }
 
     func testPackageManagerSupplyChainFailsWithCondaDefaultSolver() throws {
@@ -1134,7 +1134,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        exclude_newer: 7d
+        exclude_newer: 2d
         """.write(to: temporaryDirectory.appendingPathComponent(".condarc"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -1155,7 +1155,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         ---
-        BUNDLE_COOLDOWN: 7
+        BUNDLE_COOLDOWN: 2
         """.write(to: bundleDirectory.appendingPathComponent("config"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(
@@ -1176,13 +1176,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         ---
-        BUNDLE_COOLDOWN: 6
+        BUNDLE_COOLDOWN: 1
         """.write(to: bundleDirectory.appendingPathComponent("config"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.bundle/config BUNDLE_COOLDOWN is below 7 days; set it to at least 7 with bundle config set --global cooldown 7")
+        XCTAssertEqual(check.details, "- ~/.bundle/config BUNDLE_COOLDOWN is below 2 days; set it to at least 2 with bundle config set --global cooldown 2")
     }
 
     func testPackageManagerSupplyChainPassesWithHexCooldown() throws {
@@ -1192,7 +1192,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        {cooldown,<<"7d">>}.
+        {cooldown,<<"2d">>}.
         """.write(to: hexDirectory.appendingPathComponent("hex.config"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["mix"])
@@ -1208,13 +1208,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        {cooldown,<<"3d">>}.
+        {cooldown,<<"1d">>}.
         """.write(to: hexDirectory.appendingPathComponent("hex.config"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.hex/hex.config cooldown is below 7 days; set it to at least 7d with mix hex.config cooldown 7d")
+        XCTAssertEqual(check.details, "- ~/.hex/hex.config cooldown is below 2 days; set it to at least 2d with mix hex.config cooldown 2d")
     }
 
     func testPackageManagerSupplyChainPassesWithMiseCooldown() throws {
@@ -1225,7 +1225,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [settings]
-        minimum_release_age = "7d"
+        minimum_release_age = "2d"
         """.write(to: miseDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["mise"])
@@ -1242,13 +1242,13 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [settings]
-        minimum_release_age = "6d"
+        minimum_release_age = "1d"
         """.write(to: miseDirectory.appendingPathComponent("config.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: [])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/mise/config.toml settings.minimum_release_age is below 7 days; set it to at least 7d")
+        XCTAssertEqual(check.details, "- ~/.config/mise/config.toml settings.minimum_release_age is below 2 days; set it to at least 2d")
     }
 
     func testPackageManagerSupplyChainAcceptsUvIsoDuration() throws {
@@ -1258,7 +1258,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         try """
-        exclude-newer = "P7D"
+        exclude-newer = "P2D"
         """.write(to: uvDirectory.appendingPathComponent("uv.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["uv"])
@@ -1279,7 +1279,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["uv"])
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/.config/uv/uv.toml exclude-newer is an absolute timestamp that goes stale; set it to a relative duration like 7 days")
+        XCTAssertEqual(check.details, "- ~/.config/uv/uv.toml exclude-newer is an absolute timestamp that goes stale; set it to a relative duration like 2 days")
     }
 
     func testPackageManagerSupplyChainAcceptsBunfigDurations() throws {
@@ -1289,7 +1289,7 @@ class PackageManagerSupplyChainTests: XCTestCase {
 
         try """
         [install]
-        minimumReleaseAge = "7d"
+        minimumReleaseAge = "2d"
         """.write(to: temporaryDirectory.appendingPathComponent(".bunfig.toml"), atomically: true, encoding: .utf8)
 
         let check = PackageManagerSupplyChainCheck(homeDirectory: temporaryDirectory, installedBinaries: ["bun"])
