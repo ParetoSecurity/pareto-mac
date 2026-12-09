@@ -97,14 +97,6 @@ jobs:
           title: Native Release
           binary: Export/Pareto Security.app/Contents/MacOS/Pareto Security
 
-      - name: Setup Sentry CLI
-        uses: $/.github/actions/setup-sentry-cli
-
-      - name: Upload debug symbols
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: make sentry-debug-upload
-
       # Single release call: every asset is built, notarized and stapled by
       # now, so the release either gets the complete set or the job fails
       # before publishing anything.
@@ -151,14 +143,6 @@ jobs:
         env:
           VERSION: ${{ github.ref_name }}
         run: make archive-release-setapp MARKETING_VERSION="$VERSION"
-
-      - name: Setup Sentry CLI
-        uses: $/.github/actions/setup-sentry-cli
-
-      - name: Upload debug symbols
-        env:
-          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-        run: make sentry-debug-upload-setapp
 
       - name: Compress app for notarization
         run: ditto -c -k --keepParent "SetAppExport/Pareto Security.app" ParetoSecurity.app.zip

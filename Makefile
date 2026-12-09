@@ -92,8 +92,3 @@ clean:
 	rm -rf Export
 	rm -rf SetAppExport
 
-sentry-debug-upload:
-	sentry-cli --auth-token ${SENTRY_AUTH_TOKEN} upload-dif app.xcarchive --org teamniteo --project pareto-mac
-
-sentry-debug-upload-setapp:
-	sentry-cli --auth-token ${SENTRY_AUTH_TOKEN} upload-dif setapp.xcarchive --org teamniteo --project pareto-mac
