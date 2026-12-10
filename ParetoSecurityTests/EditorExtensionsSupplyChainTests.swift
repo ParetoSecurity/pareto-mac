@@ -66,7 +66,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            "extensions.autoUpdateDelay": 168,
+            "extensions.autoUpdateDelay": 48,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
@@ -89,7 +89,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            "extensions.autoUpdateDelay": 72,
+            "extensions.autoUpdateDelay": 47,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
@@ -100,7 +100,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         )
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is below 168 hours; set it to at least 168")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is below 48 hours; set it to at least 48")
     }
 
     func testEditorExtensionsSupplyChainFailsWithoutSetting() throws {
@@ -123,7 +123,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         )
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is not set; set it to at least 168 hours")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is not set; set it to at least 48 hours")
     }
 
     func testEditorExtensionsSupplyChainPassesWithDisabledAutoUpdate() throws {
@@ -192,7 +192,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         )
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is not set; set it to at least 168 hours")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is not set; set it to at least 48 hours")
     }
 
     func testEditorExtensionsSupplyChainFailsWithUnsupportedVSCodeVersion() throws {
@@ -204,7 +204,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            "extensions.autoUpdateDelay": 168,
+            "extensions.autoUpdateDelay": 48,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
@@ -227,7 +227,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            "extensions.autoUpdateDelay": 168,
+            "extensions.autoUpdateDelay": 48,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
@@ -249,7 +249,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            "extensions.autoUpdateDelay": 168,
+            "extensions.autoUpdateDelay": 48,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
@@ -268,7 +268,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            // "extensions.autoUpdateDelay": 168,
+            // "extensions.autoUpdateDelay": 48,
             /* "extensions.autoUpdateDelay": 336 */
             "workbench.colorTheme": "Default Dark Modern",
         }
@@ -281,7 +281,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         )
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is not set; set it to at least 168 hours")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json extensions.autoUpdateDelay is not set; set it to at least 48 hours")
     }
 
     func testEditorExtensionsSupplyChainParsesJSONCSettings() throws {
@@ -318,7 +318,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
         try """
         {
-            "extensions.autoUpdateDelay": 168,
+            "extensions.autoUpdateDelay": 48,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
@@ -352,7 +352,7 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         )
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code - Insiders/User/settings.json extensions.autoUpdateDelay is below 168 hours; set it to at least 168")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/Code - Insiders/User/settings.json extensions.autoUpdateDelay is below 48 hours; set it to at least 48")
     }
 
     func testEditorExtensionsSupplyChainValidatesCursor() throws {
@@ -374,11 +374,11 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         """.write(to: settings, atomically: true, encoding: .utf8)
 
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.details, "- ~/Library/Application Support/Cursor/User/settings.json extensions.installCooldownHours is below 168 hours; set it to at least 168")
+        XCTAssertEqual(check.details, "- ~/Library/Application Support/Cursor/User/settings.json extensions.installCooldownHours is below 48 hours; set it to at least 48")
 
         try """
         {
-            "extensions.installCooldownHours": 168,
+            "extensions.installCooldownHours": 48,
         }
         """.write(to: settings, atomically: true, encoding: .utf8)
 
