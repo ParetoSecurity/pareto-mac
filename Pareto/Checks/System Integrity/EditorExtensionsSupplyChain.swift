@@ -14,7 +14,9 @@ class EditorExtensionsSupplyChainCheck: ParetoCheck {
     let installedApps: Set<String>?
     let appVersions: [String: String]
 
-    private static let minimumCooldownSeconds = 604_800
+    /// Same release-cooldown policy as PackageManagerSupplyChainCheck: a
+    /// release younger than this is considered "too new to trust".
+    private static let minimumCooldownSeconds = 172_800
     private static let minimumCooldownHours = minimumCooldownSeconds / 3600
 
     /// One entry per supported editor: where its user settings live, which
