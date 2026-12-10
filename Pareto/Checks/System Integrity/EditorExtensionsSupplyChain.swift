@@ -93,11 +93,11 @@ class EditorExtensionsSupplyChainCheck: ParetoCheck {
     }
 
     override var isRunnable: Bool {
-        isActive && hasEditorConfigOrApp()
+        isActive && editors.contains(where: isAppInstalled)
     }
 
     override var showInMenu: Bool {
-        isActive && hasEditorConfigOrApp()
+        isActive && editors.contains(where: isAppInstalled)
     }
 
     override var showDetailsWhenPassing: Bool {
@@ -119,18 +119,15 @@ class EditorExtensionsSupplyChainCheck: ParetoCheck {
     func validationFailures() -> [String] {
         var failures: [String] = []
 
-        for editor in editors {
+        for editor in editors where isAppInstalled(editor) {
             guard let active = activeSettings(in: editor) else {
-                if isAppInstalled(editor) {
-                    failures.append(editor.missingDetail(editor.settingsCandidates[0].displayPath))
-                }
+                failures.append(editor.missingDetail(editor.settingsCandidates[0].displayPath))
                 continue
             }
 
             var editorFailures = editor.validate(active.contents, active.displayPath)
             if let minimumVersion = editor.minimumAppVersion, editorFailures.isEmpty,
-               editor.usesSetting?(active.contents) == true,
-               isAppInstalled(editor)
+               editor.usesSetting?(active.contents) == true
             {
                 editorFailures = addingVersionGate(
                     editorFailures,
@@ -147,24 +144,16 @@ class EditorExtensionsSupplyChainCheck: ParetoCheck {
     private func passingDetails() -> String {
         var details: [String] = []
 
-        for editor in editors {
+        for editor in editors where isAppInstalled(editor) {
             if let active = activeSettings(in: editor), editor.validate(active.contents, active.displayPath).isEmpty {
                 details.append(editor.passingDetail(active.contents, active.displayPath))
             }
         }
 
         if details.isEmpty {
-            return "No supported editor installation or settings file was found"
+            return "No supported editor installation was found"
         }
         return details.map { "- \($0)" }.joined(separator: "\n")
-    }
-
-    private func hasEditorConfigOrApp() -> Bool {
-        let settingsPaths = editors.flatMap { $0.settingsCandidates.map(\.url) }
-        if settingsPaths.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) {
-            return true
-        }
-        return editors.contains(where: isAppInstalled)
     }
 
     private func isAppInstalled(_ editor: EditorConfig) -> Bool {

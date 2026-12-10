@@ -92,6 +92,10 @@ SSH key checks retain the Homebrew preference needed for hardware-backed keys on
 
 Package manager version commands and login-shell PATH discovery run inside a sandbox that allows reading supported tool installations and selected configuration files, without inheriting the app's environment. Network access, file writes, and reads of other user-file contents are blocked. Versions are accepted only from stdout after a successful exit. A failed, timed-out, or blocked command reports an error instead of a passing result. Custom installation layouts may require additional read permissions before their versions can be checked.
 
+### Editor extension checks
+
+The editor extension release-delay check applies to supported editors installed in `/Applications` or `~/Applications`. Settings left behind after uninstalling an editor are ignored. Installed editors still need settings that delay extension updates by at least 48 hours or disable automatic extension updates.
+
 ### Helper commands (1.2.0+)
 
 Copy/paste them into your browser address bar.

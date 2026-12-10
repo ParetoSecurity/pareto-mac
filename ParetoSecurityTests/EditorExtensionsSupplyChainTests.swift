@@ -41,20 +41,59 @@ class EditorExtensionsSupplyChainTests: XCTestCase {
         XCTAssertEqual(check.details, "- ~/Library/Application Support/Code/User/settings.json is missing")
     }
 
-    func testEditorExtensionsSupplyChainRunsWithoutDetectedAppWhenSettingsExist() throws {
+    func testEditorExtensionsSupplyChainIgnoresUninstalledEditors() throws {
         let temporaryDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
-        let settings = temporaryDirectory.appendingPathComponent("Library/Application Support/Code/User/settings.json", isDirectory: false)
-        try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try "{}".write(to: settings, atomically: true, encoding: .utf8)
+        for directory in ["Code", "Code - Insiders", "Cursor", "VSCodium"] {
+            let settings = temporaryDirectory.appendingPathComponent("Library/Application Support/\(directory)/User/settings.json", isDirectory: false)
+            try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-        let check = EditorExtensionsSupplyChainCheck(homeDirectory: temporaryDirectory, installedApps: [])
+            for contents in ["{}", #"{"extensions.autoUpdate": false}"#] {
+                try contents.write(to: settings, atomically: true, encoding: .utf8)
+
+                let check = EditorExtensionsSupplyChainCheck(homeDirectory: temporaryDirectory, installedApps: [])
+                check.configure()
+
+                XCTAssertFalse(check.isRunnable)
+                XCTAssertFalse(check.showInMenu)
+                XCTAssertTrue(check.checkPasses())
+                XCTAssertEqual(check.details, "No supported editor installation was found")
+            }
+        }
+    }
+
+    func testEditorExtensionsSupplyChainIgnoresVSCodiumAlongsideInstalledEditor() throws {
+        let temporaryDirectory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let settings = temporaryDirectory.appendingPathComponent("Library/Application Support/VSCodium/User/settings.json", isDirectory: false)
+        try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
+
+        let check = EditorExtensionsSupplyChainCheck(homeDirectory: temporaryDirectory, installedApps: ["Cursor"])
         check.configure()
 
-        XCTAssertTrue(check.isRunnable)
-        XCTAssertFalse(check.checkPasses())
+        for contents in ["{}", #"{"extensions.autoUpdate": false}"#] {
+            try contents.write(to: settings, atomically: true, encoding: .utf8)
+
+            XCTAssertTrue(check.isRunnable)
+            XCTAssertTrue(check.showInMenu)
+            XCTAssertFalse(check.checkPasses())
+            XCTAssertEqual(check.details, "- ~/Library/Application Support/Cursor/User/settings.json is missing")
+        }
+
+        let cursorSettings = temporaryDirectory.appendingPathComponent("Library/Application Support/Cursor/User/settings.json", isDirectory: false)
+        try FileManager.default.createDirectory(at: cursorSettings.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try #"{"extensions.autoUpdate": false}"#.write(to: cursorSettings, atomically: true, encoding: .utf8)
+
+        for contents in ["{}", #"{"extensions.autoUpdate": false}"#] {
+            try contents.write(to: settings, atomically: true, encoding: .utf8)
+
+            XCTAssertTrue(check.checkPasses())
+            XCTAssertEqual(check.details, "- ~/Library/Application Support/Cursor/User/settings.json has automatic extension updates disabled")
+        }
     }
 
     func testEditorExtensionsSupplyChainPassesWithConfiguredDelay() throws {
