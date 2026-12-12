@@ -153,8 +153,8 @@ struct IgnoredFirewallAppsSettingsView: View {
             Text("Apple's own apps and App Store apps are trusted automatically. Script interpreters such as "
                 + "Python or Ruby always need your review. A stale entry points at a path that no longer exists, "
                 + "such as an uninstalled app or the helper of an older version of an app. Entries left over from older "
-                + "versions of macOS that name an app that is not installed don't fail the check. Remove… opens "
-                + "System Settings, where you can take the app off the list under Network > Firewall > Options.")
+                + "versions of macOS that name an app that is not installed don't fail the check. To take an app off "
+                + "the firewall list, use System Settings > Network > Firewall > Options.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -173,14 +173,6 @@ struct IgnoredFirewallAppsSettingsView: View {
         }
     }
 
-    /// Pareto never changes firewall settings itself, so removing an app happens in System Settings.
-    /// macOS has no link straight to the Firewall pane, so this opens Network, which lists Firewall.
-    static func openFirewallSettings() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.Network-Settings.extension?Firewall") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
     @ViewBuilder
     private var needsReviewSection: some View {
         if model.needsReview.isEmpty {
@@ -196,9 +188,6 @@ struct IgnoredFirewallAppsSettingsView: View {
                                 Badge(label: "Stale entry")
                                     .help("No longer on disk:\n" + exception.stalePaths.joined(separator: "\n"))
                             }
-                            Button("Remove…") { Self.openFirewallSettings() }
-                                .controlSize(.small)
-                                .help("Opens Network settings. Click Firewall, then Options…, and remove the app there.")
                             Button("Allow") { Task { await model.allow(exception) } }
                                 .controlSize(.small)
                                 .help("Keep accepting incoming connections for this app without failing the check")
