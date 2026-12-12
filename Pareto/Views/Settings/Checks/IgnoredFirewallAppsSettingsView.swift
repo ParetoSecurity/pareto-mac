@@ -29,6 +29,10 @@ final class IgnoredFirewallAppsViewModel: ObservableObject {
         exceptions.filter { $0.trust == .apple || $0.trust == .appStore }
     }
 
+    var notInstalled: [FirewallExceptionsCheck.Exception] {
+        exceptions.filter { $0.trust == .notInstalled }
+    }
+
     func load() async {
         if isLoading {
             return
@@ -64,6 +68,7 @@ final class IgnoredFirewallAppsViewModel: ObservableObject {
 struct IgnoredFirewallAppsSettingsView: View {
     @StateObject private var model: IgnoredFirewallAppsViewModel
     @State private var showTrusted: Bool
+    @State private var showNotInstalled = false
     private let loadsOnAppear: Bool
 
     init(model: IgnoredFirewallAppsViewModel? = nil, showTrusted: Bool = false) {
@@ -126,12 +131,30 @@ struct IgnoredFirewallAppsSettingsView: View {
                             .foregroundColor(.secondary)
                     }
                 }
+                if !model.notInstalled.isEmpty {
+                    DisclosureGroup(isExpanded: $showNotInstalled) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(model.notInstalled) { exception in
+                                FirewallAppRow(exception: exception) {
+                                    Badge(label: "Not installed")
+                                        .help("Named by bundle identifier, and no app with it is installed")
+                                }
+                            }
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        Text("Not installed (\(model.notInstalled.count))")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.secondary)
+                    }
+                }
             }
 
             Text("Apple's own apps and App Store apps are trusted automatically. Script interpreters such as "
                 + "Python or Ruby always need your review. A stale entry points at a path that no longer exists, "
-                + "such as an uninstalled app or the helper of an older version of an app. Remove… opens System Settings, where you can take "
-                + "the app off the list under Network > Firewall > Options.")
+                + "such as an uninstalled app or the helper of an older version of an app. Entries left over from older "
+                + "versions of macOS that name an app that is not installed don't fail the check. Remove… opens "
+                + "System Settings, where you can take the app off the list under Network > Firewall > Options.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

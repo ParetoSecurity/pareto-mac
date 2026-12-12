@@ -5,6 +5,7 @@
 //  Created by ArchitektApx on 06/11/2026.
 //
 
+import AppKit
 import Defaults
 import Foundation
 import os.log
@@ -32,6 +33,9 @@ class FirewallExceptionsCheck: ParetoCheck {
         case apple
         case appStore
         case user
+        /// An entry that names a bundle identifier instead of a path, for an app that is not installed. No installed
+        /// app can use it, and System Settings and `socketfilterfw --remove` may leave it on the list.
+        case notInstalled
     }
 
     /// Allowed firewall entries grouped by the app bundle they belong to, so an app and its helpers are one row.
@@ -50,15 +54,18 @@ class FirewallExceptionsCheck: ParetoCheck {
     let listAppsProvider: () -> String?
     let requiresHeader: Bool
     let signerProvider: (String) -> Signer
+    let appResolver: (String) -> String?
 
     init(
         listAppsProvider: @escaping () -> String? = { FirewallExceptionsCheck.listApps() },
         requiresHeader: Bool = FirewallExceptionsCheck.alwaysPrintsHeader,
-        signerProvider: @escaping (String) -> Signer = { FirewallExceptionsCheck.signer(of: $0) }
+        signerProvider: @escaping (String) -> Signer = { FirewallExceptionsCheck.signer(of: $0) },
+        appResolver: @escaping (String) -> String? = { FirewallExceptionsCheck.installedApp(withBundleIdentifier: $0) }
     ) {
         self.listAppsProvider = listAppsProvider
         self.requiresHeader = requiresHeader
         self.signerProvider = signerProvider
+        self.appResolver = appResolver
     }
 
     /// macOS 13 and 14 print nothing for an empty list, macOS 15 and later always print the header.
@@ -217,6 +224,17 @@ class FirewallExceptionsCheck: ParetoCheck {
         return name.range(of: pattern, options: .regularExpression) != nil
     }
 
+    /// Entries carried over from older versions of macOS can name an app by its bundle identifier, e.g.
+    /// `com.BinaryFormations.HomeInventoryMac`, instead of by path.
+    static func isBundleIdentifier(_ entry: String) -> Bool {
+        !entry.hasPrefix("/")
+    }
+
+    /// Where the app with this bundle identifier is installed, or nil when it is not.
+    static func installedApp(withBundleIdentifier identifier: String) -> String? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier)?.path
+    }
+
     /// The outermost `.app` bundle a path belongs to, so helpers group under their app. Interpreters stay on their own.
     static func owningBundle(of path: String) -> String {
         if isInterpreter(path) {
@@ -251,6 +269,11 @@ class FirewallExceptionsCheck: ParetoCheck {
         }
     }
 
+    /// The path an entry stands for: the entry itself, or the installed app for a bundle identifier.
+    private func resolve(_ entry: String) -> String? {
+        Self.isBundleIdentifier(entry) ? appResolver(entry) : entry
+    }
+
     /// All apps the firewall lets in, grouped by bundle. `trust` is nil for the ones that fail the check.
     func evaluate() -> [Exception]? {
         guard let output = listAppsProvider(),
@@ -261,12 +284,19 @@ class FirewallExceptionsCheck: ParetoCheck {
         let allowed = Defaults[.ignoredFirewallApps]
         var order: [String] = []
         var grouped: [String: [String]] = [:]
+        var notInstalled: [Exception] = []
         for app in apps where app.allowsIncoming {
-            let bundle = Self.owningBundle(of: app.path)
+            guard let path = resolve(app.path) else {
+                notInstalled.append(Exception(bundle: app.path, paths: [app.path], trust: .notInstalled))
+                continue
+            }
+            let bundle = Self.owningBundle(of: path)
             if grouped[bundle] == nil {
                 order.append(bundle)
             }
-            grouped[bundle, default: []].append(app.path)
+            if grouped[bundle]?.contains(path) != true {
+                grouped[bundle, default: []].append(path)
+            }
         }
         return order.map { bundle in
             let paths = grouped[bundle] ?? []
@@ -279,7 +309,7 @@ class FirewallExceptionsCheck: ParetoCheck {
                 .filter { $1 == nil && !Self.isInterpreter($0) && signerProvider($0) == .missing }
                 .map(\.0)
             return Exception(bundle: bundle, paths: paths, trust: trust, stalePaths: stalePaths)
-        }
+        } + notInstalled
     }
 
     /// Entries inside the bundle other than its own main executable, e.g. helper apps and extensions.
