@@ -489,6 +489,14 @@ class FirewallExceptionsCheckTests: XCTestCase {
         XCTAssertEqual(check.evaluate(), [])
     }
 
+    func testRemoveCommandsQuotePaths() {
+        XCTAssertEqual(
+            FirewallExceptionsCheck.removeCommands(for: ["/Applications/Bob's App.app", "/Applications/A B.app"]),
+            "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --remove '/Applications/Bob'\\''s App.app'\n"
+                + "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --remove '/Applications/A B.app'"
+        )
+    }
+
     func testIsBundleIdentifier() {
         XCTAssertTrue(FirewallExceptionsCheck.isBundleIdentifier("com.BinaryFormations.HomeInventoryMac"))
         XCTAssertFalse(FirewallExceptionsCheck.isBundleIdentifier("/Applications/Safari.app"))

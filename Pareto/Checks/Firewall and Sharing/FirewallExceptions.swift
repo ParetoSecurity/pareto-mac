@@ -330,6 +330,14 @@ class FirewallExceptionsCheck: ParetoCheck {
         return stale
     }
 
+    /// Terminal commands that take these paths off the firewall list, one per line, for the user to run.
+    static func removeCommands(for paths: [String]) -> String {
+        paths.map { path in
+            let quoted = "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            return "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --remove \(quoted)"
+        }.joined(separator: "\n")
+    }
+
     func exceptions() -> [String]? {
         evaluate()?.filter { $0.trust == nil }.map(\.bundle)
     }

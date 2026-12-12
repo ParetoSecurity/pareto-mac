@@ -29,6 +29,10 @@ final class IgnoredFirewallAppsViewModel: ObservableObject {
         exceptions.filter { $0.trust == .apple || $0.trust == .appStore }
     }
 
+    var stalePaths: [String] {
+        needsReview.flatMap(\.stalePaths)
+    }
+
     var notInstalled: [FirewallExceptionsCheck.Exception] {
         exceptions.filter { $0.trust == .notInstalled }
     }
@@ -152,9 +156,9 @@ struct IgnoredFirewallAppsSettingsView: View {
 
             Text("Apple's own apps and App Store apps are trusted automatically. Script interpreters such as "
                 + "Python or Ruby always need your review. A stale entry points at a path that no longer exists, "
-                + "such as an uninstalled app or the helper of an older version of an app. Entries left over from older "
-                + "versions of macOS that name an app that is not installed don't fail the check. To take an app off "
-                + "the firewall list, use System Settings > Network > Firewall > Options.")
+                + "such as an uninstalled app or the helper of an older version of an app. Entries left over "
+                + "from older versions of macOS that name an app that is not installed don't fail the check. "
+                + "To take an app off the firewall list, use System Settings > Network > Firewall > Options.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -180,6 +184,9 @@ struct IgnoredFirewallAppsSettingsView: View {
                 .font(.callout)
                 .foregroundColor(.green)
         } else {
+            if !model.stalePaths.isEmpty {
+                StaleEntriesGuide(paths: model.stalePaths)
+            }
             section(title: "Needs review (\(model.needsReview.count))") {
                 ForEach(model.needsReview) { exception in
                     FirewallAppRow(exception: exception) {
@@ -260,6 +267,51 @@ private struct FirewallAppRow<Accessory: View>: View {
                 NSWorkspace.shared.selectFile(exception.bundle, inFileViewerRootedAtPath: "")
             }
         }
+    }
+}
+
+/// Explains stale entries and how to clear them, since Pareto never changes firewall settings itself.
+private struct StaleEntriesGuide: View {
+    let paths: [String]
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(paths.count == 1 ? "1 stale entry" : "\(paths.count) stale entries")
+                    .font(.system(size: 12, weight: .semibold))
+                Text("A stale entry lets in an app at a path that no longer exists, usually an app you uninstalled "
+                    + "or a helper left behind when an app updated. Nothing uses it now, but whatever is installed "
+                    + "at that path later would be let in without asking.")
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("To clear it:").font(.caption.weight(.medium))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("1. Open System Settings > Network > Firewall > Options…, select the entry and click −.")
+                    Text("2. If it is not listed there, copy the Terminal commands below and run them.")
+                    Text("3. If it belongs to an app you still use and trust, click Allow instead.")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button(copied ? "Copied" : "Copy Terminal Commands") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(
+                            FirewallExceptionsCheck.removeCommands(for: paths), forType: .string
+                        )
+                        copied = true
+                    }
+                    .controlSize(.small)
+                    .help(FirewallExceptionsCheck.removeCommands(for: paths))
+                    Text("Then rerun checks.").foregroundColor(.secondary)
+                }
+            }
+            .font(.caption)
+        }
+        .padding(8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(NSColor.controlBackgroundColor))
+        .cornerRadius(6)
+        .onChange(of: paths) { _ in copied = false }
     }
 }
 
