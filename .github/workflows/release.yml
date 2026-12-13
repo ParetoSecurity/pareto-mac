@@ -101,7 +101,7 @@ jobs:
       # now, so the release either gets the complete set or the job fails
       # before publishing anything.
       - name: Publish release
-        uses: softprops/action-gh-release@v3.0.5
+        uses: softprops/action-gh-release@v3.0.6
         with:
           fail_on_unmatched_files: true
           files: |
