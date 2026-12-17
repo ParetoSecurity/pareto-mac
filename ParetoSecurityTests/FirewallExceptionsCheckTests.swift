@@ -81,12 +81,14 @@ class FirewallExceptionsCheckTests: XCTestCase {
     private func makeCheck(
         _ output: String?,
         requiresHeader: Bool = true,
-        signers: [String: FirewallExceptionsCheck.Signer] = [:]
+        signers: [String: FirewallExceptionsCheck.Signer] = [:],
+        installed: [String: String] = [:]
     ) -> FirewallExceptionsCheck {
         FirewallExceptionsCheck(
             listAppsProvider: { output },
             requiresHeader: requiresHeader,
-            signerProvider: { signers[$0] ?? .other }
+            signerProvider: { signers[$0] ?? .other },
+            appResolver: { installed[$0] }
         )
     }
 
@@ -428,6 +430,76 @@ class FirewallExceptionsCheckTests: XCTestCase {
         XCTAssertNil(exception.trust)
         XCTAssertEqual(exception.stalePaths, [stale])
         XCTAssertEqual(FirewallExceptionsCheck.displayPath(of: exception), app)
+    }
+
+    // MARK: - Bundle identifier entries
+
+    func testUninstalledBundleIdentifierEntryPasses() throws {
+        let identifier = "com.BinaryFormations.HomeInventoryMac"
+        let check = makeCheck(listApps([(identifier, true)]))
+
+        XCTAssertTrue(check.checkPasses())
+        let exception = try XCTUnwrap(check.evaluate()?.first)
+        XCTAssertEqual(exception.trust, .notInstalled)
+        XCTAssertEqual(exception.bundle, identifier)
+        XCTAssertEqual(exception.stalePaths, [])
+    }
+
+    func testBundleIdentifierOfInstalledDeveloperIDAppFails() {
+        let chrome = "/Applications/Google Chrome.app"
+        let check = makeCheck(listApps([("com.google.Chrome", true)]), installed: ["com.google.Chrome": chrome])
+
+        XCTAssertFalse(check.checkPasses())
+        XCTAssertEqual(check.details, "- \(chrome)")
+    }
+
+    func testBundleIdentifierOfInstalledAppleAppPasses() {
+        let app = "/System/Applications/Calculator.app"
+        let check = makeCheck(
+            listApps([("com.apple.calculator", true)]),
+            signers: [app: .apple],
+            installed: ["com.apple.calculator": app]
+        )
+
+        XCTAssertTrue(check.checkPasses())
+        XCTAssertEqual(check.evaluate()?.map(\.trust), [.apple])
+    }
+
+    func testBundleIdentifierAndPathOfSameAppAreOneRow() {
+        let app = "/Applications/FileMaker Pro.app"
+        let check = makeCheck(
+            listApps([(app, true), ("com.filemaker.client.pro12", true)]),
+            installed: ["com.filemaker.client.pro12": app]
+        )
+
+        XCTAssertEqual(check.evaluate()?.map(\.paths), [[app]])
+    }
+
+    func testAllowedBundleIdentifierOfInstalledAppPasses() {
+        let chrome = "/Applications/Google Chrome.app"
+        Defaults[.ignoredFirewallApps] = [chrome]
+        let check = makeCheck(listApps([("com.google.Chrome", true)]), installed: ["com.google.Chrome": chrome])
+
+        XCTAssertTrue(check.checkPasses())
+    }
+
+    func testBlockedBundleIdentifierEntryIsIgnored() {
+        let check = makeCheck(listApps([("com.example.Gone", false)]))
+
+        XCTAssertEqual(check.evaluate(), [])
+    }
+
+    func testRemoveCommandsQuotePaths() {
+        XCTAssertEqual(
+            FirewallExceptionsCheck.removeCommands(for: ["/Applications/Bob's App.app", "/Applications/A B.app"]),
+            "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --remove '/Applications/Bob'\\''s App.app'\n"
+                + "sudo /usr/libexec/ApplicationFirewall/socketfilterfw --remove '/Applications/A B.app'"
+        )
+    }
+
+    func testIsBundleIdentifier() {
+        XCTAssertTrue(FirewallExceptionsCheck.isBundleIdentifier("com.BinaryFormations.HomeInventoryMac"))
+        XCTAssertFalse(FirewallExceptionsCheck.isBundleIdentifier("/Applications/Safari.app"))
     }
 
     func testStaleEntryShowsItsOwnPathNotTheInstalledBundle() throws {
