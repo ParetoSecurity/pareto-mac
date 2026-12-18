@@ -121,6 +121,7 @@ class Claims: ObservableObject {
         App1Password8Check.sharedInstance,
         AppGrammarlyCheck.sharedInstance,
         AppBitwardenCheck.sharedInstance,
+        AppBraveBrowserCheck.sharedInstance,
         AppCyberduckCheck.sharedInstance,
         AppDashlaneCheck.sharedInstance,
         AppDockerCheck.sharedInstance,
