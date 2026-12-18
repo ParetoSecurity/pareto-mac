@@ -33,8 +33,9 @@ class FirewallExceptionsCheck: ParetoCheck {
         case apple
         case appStore
         case user
-        /// An entry that names a bundle identifier instead of a path, for an app that is not installed. No installed
-        /// app can use it, and System Settings and `socketfilterfw --remove` may leave it on the list.
+        /// An entry nothing on this Mac can use: a bundle identifier of an app that is not installed, or a missing
+        /// path in a location only Apple can write to. System Settings and `socketfilterfw --remove` may leave it on
+        /// the list.
         case notInstalled
     }
 
@@ -269,6 +270,14 @@ class FirewallExceptionsCheck: ParetoCheck {
         }
     }
 
+    /// A missing path where only Apple can put a file, so the entry lets nothing in. A user reported that macOS
+    /// puts such an entry, /usr/libexec/audioclocksyncd, back on the list right after it is removed.
+    private func isMissingSystemFile(_ path: String) -> Bool {
+        // Volumes mounted under /System, such as /System/Volumes/Data, are writable.
+        Self.isSystemProtected(path) && !path.hasPrefix("/System/Volumes/") && !Self.isInterpreter(path)
+            && signerProvider(path) == .missing
+    }
+
     /// The path an entry stands for: the entry itself, or the installed app for a bundle identifier.
     private func resolve(_ entry: String) -> String? {
         Self.isBundleIdentifier(entry) ? appResolver(entry) : entry
@@ -288,6 +297,10 @@ class FirewallExceptionsCheck: ParetoCheck {
         for app in apps where app.allowsIncoming {
             guard let path = resolve(app.path) else {
                 notInstalled.append(Exception(bundle: app.path, paths: [app.path], trust: .notInstalled))
+                continue
+            }
+            if !Self.isCovered(path, by: allowed), isMissingSystemFile(path) {
+                notInstalled.append(Exception(bundle: path, paths: [path], trust: .notInstalled))
                 continue
             }
             let bundle = Self.owningBundle(of: path)

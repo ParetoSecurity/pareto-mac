@@ -141,7 +141,9 @@ struct IgnoredFirewallAppsSettingsView: View {
                             ForEach(model.notInstalled) { exception in
                                 FirewallAppRow(exception: exception) {
                                     Badge(label: "Not installed")
-                                        .help("Named by bundle identifier, and no app with it is installed")
+                                        .help(FirewallExceptionsCheck.isBundleIdentifier(exception.bundle)
+                                            ? "Named by bundle identifier, and no app with it is installed"
+                                            : "A part of macOS that is no longer on disk, where no other app can be placed")
                                 }
                             }
                         }
@@ -157,7 +159,8 @@ struct IgnoredFirewallAppsSettingsView: View {
             Text("Apple's own apps and App Store apps are trusted automatically. Script interpreters such as "
                 + "Python or Ruby always need your review. A stale entry points at a path that no longer exists, "
                 + "such as an uninstalled app or the helper of an older version of an app. Entries left over "
-                + "from older versions of macOS that name an app that is not installed don't fail the check. "
+                + "from older versions of macOS that name an app that is not installed, and entries for parts "
+                + "of macOS that are no longer on disk, don't fail the check. "
                 + "To take an app off the firewall list, use System Settings > Network > Firewall > Options.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
