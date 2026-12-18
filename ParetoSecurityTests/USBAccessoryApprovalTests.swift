@@ -49,4 +49,11 @@ class USBAccessoryApprovalTests: XCTestCase {
         XCTAssertFalse(check.checkPasses())
         XCTAssertTrue(check.hasError)
     }
+
+    func testInfoURLPointsToCheckPage() {
+        let check = USBAccessoryApprovalCheck(profileProvider: { [] }, supportedDevice: { true }, managedBypass: { false })
+
+        XCTAssertEqual(check.infoURL.host, "paretosecurity.com")
+        XCTAssertEqual(check.infoURL.path, "/check/381a59e9-63b2-4544-8c19-ba849a2de6a6")
+    }
 }

@@ -72,10 +72,6 @@ class USBAccessoryApprovalCheck: ParetoCheck {
         }
     }
 
-    override var infoURL: URL {
-        URL(string: "https://support.apple.com/en-us/102282")!
-    }
-
     override func configure() {
         UserDefaults.standard.register(defaults: [
             EnabledKey: false,
