@@ -215,6 +215,7 @@ enum CheckCommand {
 
     static func run(app: String, args: [String], homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
                     path: [String] = [], readFiles: [String] = [], readDirectories: [String] = [],
+                    installationDirectories: [String] = [],
                     timeout: TimeInterval = 5, includeStandardError: Bool = false,
                     requireSuccessfulExit: Bool = true) -> String?
     {
@@ -228,7 +229,8 @@ enum CheckCommand {
         let miseConfigFiles = [".config/mise.toml", ".config/mise.local.toml", ".mise.toml", ".mise.local.toml", ".rtx.toml", ".rtx.local.toml", "mise.toml", "mise.local.toml", "mise/config.toml", "mise/config.local.toml"]
         let configFiles = [".bundle/config", ".condarc", ".config/git/config", ".gitconfig", ".npmrc", ".python-version", ".ruby-version", ".tool-versions", ".yarnrc.yml"] + miseConfigFiles
         let homeConfigFiles = configFiles.map { home.appendingPathComponent($0).path }
-        let directories = systemDirectories + toolDirectories.map { home.appendingPathComponent($0).path } + readDirectories
+        let directories = systemDirectories + toolDirectories.map { home.appendingPathComponent($0).path }
+            + installationDirectories + readDirectories
         let systemFiles = ["/etc/bashrc", "/etc/passwd", "/etc/paths", "/etc/profile", "/etc/zprofile", "/etc/zshenv", "/etc/zshrc"].map(canonicalPath)
         var files = ["/", "/dev/null", "/dev/random", "/dev/urandom", "/dev/zero", app, canonicalPath(app)]
             + systemFiles + homeConfigFiles + readFiles.map(canonicalPath)

@@ -300,8 +300,6 @@ class PackageManagerSupplyChainTests: XCTestCase {
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
-        // Only the well-known hardcoded prefixes are searched; the inherited
-        // PATH must not influence the list.
         let check = PackageManagerSupplyChainCheck(
             homeDirectory: temporaryDirectory,
             installedBinaries: [],
@@ -316,6 +314,51 @@ class PackageManagerSupplyChainTests: XCTestCase {
         XCTAssertTrue(directories.contains(temporaryDirectory.appendingPathComponent("Library/pnpm").path))
         XCTAssertFalse(directories.contains("/some/injected/path"))
         XCTAssertEqual(directories.count, Set(directories).count)
+    }
+
+    func testPackageManagerSupplyChainFindsPnpmInFallbackBinDirectory() throws {
+        let home = try temporaryHome()
+        try writeExecutables(["pnpm"], in: home.appendingPathComponent("Library/pnpm/bin"))
+        let check = PackageManagerSupplyChainCheck(homeDirectory: home, systemInstallPrefixes: [])
+        check.configure()
+
+        XCTAssertTrue(check.isRunnable)
+        XCTAssertFalse(check.checkPasses())
+    }
+
+    func testPackageManagerSupplyChainChecksCustomHomebrewVersion() throws {
+        let home = try temporaryHome()
+        let prefix = home.appendingPathComponent(".brew")
+        let bin = prefix.appendingPathComponent("bin")
+        try writeExecutables(["brew"], in: bin)
+        try FileManager.default.createDirectory(at: prefix.appendingPathComponent("lib"), withIntermediateDirectories: true)
+        try "11.14.0\n".write(to: prefix.appendingPathComponent("lib/npm-version"), atomically: true, encoding: .utf8)
+        let npm = bin.appendingPathComponent("npm")
+        try "#!/bin/sh\n/bin/cat \"$HOME/.brew/lib/npm-version\"\n"
+            .write(to: npm, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: npm.path)
+        try "min-release-age=2\nsave-exact=true\n"
+            .write(to: home.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
+        let check = PackageManagerSupplyChainCheck(homeDirectory: home, systemInstallPrefixes: [])
+        check.configure()
+
+        XCTAssertTrue(check.isRunnable)
+        XCTAssertTrue(check.checkPasses(), check.details)
+    }
+
+    func testCustomHomebrewPrefixValidatesEnvironment() throws {
+        let home = try temporaryHome()
+        let external = try temporaryHome()
+        try writeExecutables(["brew"], in: home.appendingPathComponent("bin"))
+        try writeExecutables(["brew"], in: external.appendingPathComponent("bin"))
+        try FileManager.default.createSymbolicLink(at: home.appendingPathComponent(".brew"), withDestinationURL: home)
+
+        XCTAssertTrue(HomebrewPrefix.customPrefixes(
+            homeDirectory: home, environment: ["HOMEBREW_PREFIX": home.path]
+        ).isEmpty)
+        XCTAssertEqual(HomebrewPrefix.customPrefixes(
+            homeDirectory: home, environment: ["HOMEBREW_PREFIX": external.path]
+        ).count, 1)
     }
 
     func testPackageManagerSupplyChainPrefersUserShimsOverSystemBinaries() throws {

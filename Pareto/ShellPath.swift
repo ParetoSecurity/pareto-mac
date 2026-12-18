@@ -86,7 +86,11 @@ final class ShellPath {
         guard let output = CheckCommand.run(
             app: shell, args: ["-i", "-l", "-c", "printf '\\nPARETO_PATH='; /usr/bin/printenv PATH"],
             readFiles: startupFiles.map { home.appendingPathComponent($0).path },
-            readDirectories: startupDirectories.map { home.appendingPathComponent($0).path }, timeout: timeout
+            readDirectories: startupDirectories.map { home.appendingPathComponent($0).path },
+            installationDirectories: HomebrewPrefix.customPrefixes(
+                homeDirectory: home, environment: ProcessInfo.processInfo.environment
+            ),
+            timeout: timeout
         ), let line = output.components(separatedBy: .newlines).last(where: { $0.hasPrefix("PARETO_PATH=") }) else {
             return nil
         }

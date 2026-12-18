@@ -214,9 +214,14 @@ class PackageManagerSupplyChainCheck: ParetoCheck {
         if let version = packageManagerVersions[name] {
             return Self.versionToken(from: version)
         }
+        let directories = searchDirectories()
+        let homebrewPrefixes = HomebrewPrefix.customPrefixes(
+            homeDirectory: homeDirectory, environment: environment, searchDirectories: directories
+        )
         guard installedBinaries?.contains(name) != false,
               let path = executablePath(for: name),
-              let output = CheckCommand.run(app: path, args: ["--version"], homeDirectory: homeDirectory, path: searchDirectories())
+              let output = CheckCommand.run(app: path, args: ["--version"], homeDirectory: homeDirectory,
+                                            path: directories, installationDirectories: homebrewPrefixes)
         else { return nil }
         return Self.versionToken(from: output)
     }
@@ -237,11 +242,14 @@ class PackageManagerSupplyChainCheck: ParetoCheck {
     }
 
     func searchDirectories() -> [String] {
+        let shellDirectories = shellPath.directories ?? []
         let fallback = Self.homeInstallPrefixes.map {
             homeDirectory.appendingPathComponent($0).path
-        } + systemInstallPrefixes
+        } + HomebrewPrefix.customPrefixes(
+            homeDirectory: homeDirectory, environment: environment, searchDirectories: shellDirectories
+        ).map { ($0 as NSString).appendingPathComponent("bin") } + systemInstallPrefixes
         var seen = Set<String>()
-        return ((shellPath.directories ?? []) + fallback).filter { seen.insert($0).inserted }
+        return (shellDirectories + fallback).filter { seen.insert($0).inserted }
     }
 
     static let systemInstallPrefixes = [
@@ -264,6 +272,7 @@ class PackageManagerSupplyChainCheck: ParetoCheck {
         ".deno/bin",
         ".asdf/shims",
         "Library/pnpm",
+        "Library/pnpm/bin",
         "Library/Application Support/fnm/aliases/default/bin",
     ]
 
