@@ -70,6 +70,7 @@ class Claims: ObservableObject {
                 PackageManagerSupplyChainCheck.sharedInstance,
                 EditorExtensionsSupplyChainCheck.sharedInstance,
                 CompromisedCACheck.sharedInstance,
+                USBAccessoryApprovalCheck.sharedInstance,
                 TimeMachineHasBackupCheck.sharedInstance,
                 TimeMachineIsEncryptedCheck.sharedInstance,
                 TeamReportSentCheck.sharedInstance,
