@@ -402,14 +402,47 @@ class FirewallExceptionsCheckTests: XCTestCase {
         XCTAssertEqual(check.evaluate()?.map(\.stalePaths), [["/Applications/Gone.app"], []])
     }
 
-    func testMissingSystemBinariesAreStaleToo() {
-        // A daemon macOS dropped, such as /usr/libexec/audioclocksyncd, is flagged like any other missing path.
+    func testMissingSystemBinaryPasses() throws {
+        // Reported for /usr/libexec/audioclocksyncd: the entry comes back right after it is removed. System Integrity
+        // Protection keeps anything else from taking the path.
         let path = "/usr/libexec/pareto-missing-\(UUID())"
         XCTAssertEqual(FirewallExceptionsCheck.signer(of: path), .missing)
 
         let check = FirewallExceptionsCheck(listAppsProvider: { self.listApps([(path, true)]) }, requiresHeader: true)
+        XCTAssertTrue(check.checkPasses())
+        let exception = try XCTUnwrap(check.evaluate()?.first)
+        XCTAssertEqual(exception.trust, .notInstalled)
+        XCTAssertEqual(exception.bundle, path)
+        XCTAssertEqual(exception.stalePaths, [])
+    }
+
+    func testMissingSystemBinaryDoesNotHideOtherEntries() {
+        let daemon = "/usr/libexec/audioclocksyncd"
+        let output = listApps([(daemon, true), ("/Applications/Gone.app", true), ("/usr/libexec/sharingd", true)])
+        let check = makeCheck(
+            output,
+            signers: [daemon: .missing, "/Applications/Gone.app": .missing, "/usr/libexec/sharingd": .apple]
+        )
+
+        XCTAssertEqual(check.exceptions(), ["/Applications/Gone.app"])
+        XCTAssertEqual(check.evaluate()?.map(\.bundle), ["/Applications/Gone.app", "/usr/libexec/sharingd", daemon])
+        XCTAssertEqual(check.evaluate()?.map(\.trust), [nil, .apple, .notInstalled])
+    }
+
+    func testMissingPathsOutsideProtectedLocationsStayStale() {
+        for path in ["/usr/local/bin/gone", "/System/Volumes/Data/usr/libexec/gone", "/Library/Gone/gone"] {
+            let check = makeCheck(listApps([(path, true)]), signers: [path: .missing])
+
+            XCTAssertFalse(check.checkPasses(), path)
+            XCTAssertEqual(check.evaluate()?.first?.stalePaths, [path], path)
+        }
+    }
+
+    func testMissingSystemInterpreterStillNeedsReview() {
+        let check = makeCheck(listApps([("/usr/bin/python", true)]), signers: ["/usr/bin/python": .missing])
+
         XCTAssertFalse(check.checkPasses())
-        XCTAssertEqual(check.evaluate()?.first?.stalePaths, [path])
+        XCTAssertNil(check.evaluate()?.first?.trust)
     }
 
     func testAllowedStaleEntryPasses() {
