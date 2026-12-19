@@ -61,6 +61,7 @@ class Claims: ObservableObject {
             Claim(withTitle: "System Integrity", withChecks: [
                 GatekeeperCheck.sharedInstance,
                 FileVaultCheck.sharedInstance,
+                LockdownModeCheck.sharedInstance,
                 BootCheck.sharedInstance,
                 UptimeCheck.sharedInstance,
                 OpenWiFiCheck.sharedInstance,
