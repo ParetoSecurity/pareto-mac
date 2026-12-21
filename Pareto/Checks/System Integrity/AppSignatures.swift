@@ -23,12 +23,14 @@ class AppSignaturesCheck: ParetoCheck {
         case untrusted
         /// The signature does not match the app, e.g. it was modified after signing.
         case invalid(reason: String)
+        /// A generated background app that only registers a URL scheme for a trusted-signed executable.
+        case urlHandler
         /// The app could not be read, so nothing is known about its signature.
         case unreadable
 
         var failureReason: String? {
             switch self {
-            case .trusted, .unreadable:
+            case .trusted, .urlHandler, .unreadable:
                 nil
             case .unsigned:
                 "not signed"
@@ -163,23 +165,29 @@ class AppSignaturesCheck: ParetoCheck {
     /// Validates the signature against Apple's trust anchor. Resources are not
     /// re-hashed: that takes tens of seconds for large apps, while the
     /// signature, certificate chain and main executable are still verified.
-    static func signatureStatus(of app: URL) -> SignatureStatus {
+    /// nil: the code could not be read.
+    static func validity(of code: URL) -> OSStatus? {
         var staticCode: SecStaticCode?
-        let created = SecStaticCodeCreateWithPath(app as CFURL, [], &staticCode)
+        let created = SecStaticCodeCreateWithPath(code as CFURL, [], &staticCode)
         guard created == errSecSuccess, let staticCode else {
-            os_log("Cannot read %{public}s: %{public}d", log: Log.check, app.path, created)
-            return .unreadable
+            os_log("Cannot read %{public}s: %{public}d", log: Log.check, code.path, created)
+            return nil
         }
 
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &requirement) == errSecSuccess,
               let requirement
         else {
-            return .unreadable
+            return nil
         }
 
-        let flags = SecCSFlags(rawValue: kSecCSDoNotValidateResources)
-        let status = SecStaticCodeCheckValidity(staticCode, flags, requirement)
+        return SecStaticCodeCheckValidity(staticCode, SecCSFlags(rawValue: kSecCSDoNotValidateResources), requirement)
+    }
+
+    static func signatureStatus(of app: URL) -> SignatureStatus {
+        guard let status = validity(of: app) else {
+            return .unreadable
+        }
         switch status {
         case errSecSuccess:
             return .trusted
@@ -190,9 +198,40 @@ class AppSignaturesCheck: ParetoCheck {
         case errSecCSStaticCodeNotFound, errSecCSInternalError, errSecCSResourcesNotFound:
             os_log("Cannot validate %{public}s: %{public}d", log: Log.check, app.path, status)
             return .unreadable
+        case errSecCSInfoPlistFailed where isGeneratedURLHandler(app):
+            return .urlHandler
         default:
             let message = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
             return .invalid(reason: message)
         }
+    }
+
+    // MARK: - Generated URL handlers
+
+    /// Command-line tools register a URL scheme by generating a small app whose
+    /// executable is their own signed binary. Its Info.plist is written on this
+    /// Mac, so it cannot match the signature. Such an app is skipped only when
+    /// it is a background-only URL handler and the executable it runs has a
+    /// trusted signature of its own.
+    static func isGeneratedURLHandler(_ app: URL) -> Bool {
+        let contents = app.appendingPathComponent("Contents")
+        guard let info = NSDictionary(contentsOf: contents.appendingPathComponent("Info.plist")) as? [String: Any],
+              declaresOnlyURLHandling(info),
+              let executableName = info["CFBundleExecutable"] as? String,
+              !executableName.isEmpty, !executableName.contains("/")
+        else {
+            return false
+        }
+        let executable = contents.appendingPathComponent("MacOS").appendingPathComponent(executableName)
+        return validity(of: executable.resolvingSymlinksInPath()) == errSecSuccess
+    }
+
+    static func declaresOnlyURLHandling(_ info: [String: Any]) -> Bool {
+        guard info["LSBackgroundOnly"] as? Bool == true,
+              let urlTypes = info["CFBundleURLTypes"] as? [[String: Any]]
+        else {
+            return false
+        }
+        return urlTypes.contains { !(($0["CFBundleURLSchemes"] as? [String]) ?? []).isEmpty }
     }
 }
