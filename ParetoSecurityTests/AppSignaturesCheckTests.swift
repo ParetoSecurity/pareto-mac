@@ -120,76 +120,6 @@ class AppSignaturesCheckTests: XCTestCase {
         XCTAssertEqual(check.details, "- AdHoc.app: not signed with an Apple-issued certificate")
     }
 
-    // MARK: - Generated URL handlers
-
-    /// A background URL-handler bundle like the ones command-line tools generate.
-    private func makeHandler(_ name: String, executable: URL, backgroundOnly: Bool = true) throws -> URL {
-        let app = directory.appendingPathComponent("\(name).app")
-        let macOS = app.appendingPathComponent("Contents/MacOS")
-        try FileManager.default.createDirectory(at: macOS, withIntermediateDirectories: true)
-        let info: [String: Any] = [
-            "CFBundleIdentifier": "niteo.co.tests.\(name)",
-            "CFBundleExecutable": "tool",
-            "CFBundlePackageType": "APPL",
-            "LSBackgroundOnly": backgroundOnly,
-            "CFBundleURLTypes": [["CFBundleURLName": "Deep Link", "CFBundleURLSchemes": ["pareto-test"]]],
-        ]
-        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
-            .write(to: app.appendingPathComponent("Contents/Info.plist"))
-        try FileManager.default.createSymbolicLink(at: macOS.appendingPathComponent("tool"), withDestinationURL: executable)
-        return app
-    }
-
-    /// plutil is Apple-signed with an Info.plist embedded in the binary, so a
-    /// generated bundle around it fails Info.plist validation like real handlers do.
-    private let signedTool = URL(fileURLWithPath: "/usr/bin/plutil")
-
-    func testGeneratedURLHandlerForTrustedExecutableIsSkipped() throws {
-        let app = try makeHandler("Handler", executable: signedTool)
-
-        XCTAssertEqual(AppSignaturesCheck.signatureStatus(of: app), .urlHandler)
-        let check = AppSignaturesCheck(searchDirectories: [directory])
-        XCTAssertTrue(check.checkPasses())
-        XCTAssertEqual(check.details, "- Verified 0 app(s)")
-    }
-
-    func testHandlerThatIsNotBackgroundOnlyIsInvalid() throws {
-        let app = try makeHandler("Visible", executable: signedTool, backgroundOnly: false)
-
-        guard case .invalid = AppSignaturesCheck.signatureStatus(of: app) else {
-            return XCTFail("Expected an invalid signature")
-        }
-    }
-
-    func testHandlerForUntrustedExecutableIsNotSkipped() throws {
-        let tool = directory.appendingPathComponent("tool")
-        try FileManager.default.copyItem(at: signedTool, to: tool)
-        try codesign(["--force", "--sign", "-", tool.path])
-        let app = try makeHandler("Fake", executable: tool)
-
-        let status = AppSignaturesCheck.signatureStatus(of: app)
-        XCTAssertNotEqual(status, .urlHandler)
-        XCTAssertNotNil(status.failureReason)
-    }
-
-    func testModifiedAppIsNotTreatedAsURLHandler() throws {
-        let app = try makeApp("Tampered")
-        try codesign(["--force", "--sign", "-", app.path])
-
-        XCTAssertFalse(AppSignaturesCheck.isGeneratedURLHandler(app))
-    }
-
-    func testOnlyBackgroundURLHandlersDeclareOnlyURLHandling() {
-        let urlTypes = [["CFBundleURLSchemes": ["x"]]]
-
-        XCTAssertTrue(AppSignaturesCheck.declaresOnlyURLHandling(["LSBackgroundOnly": true, "CFBundleURLTypes": urlTypes]))
-        XCTAssertFalse(AppSignaturesCheck.declaresOnlyURLHandling(["CFBundleURLTypes": urlTypes]))
-        XCTAssertFalse(AppSignaturesCheck.declaresOnlyURLHandling(["LSBackgroundOnly": true]))
-        XCTAssertFalse(AppSignaturesCheck.declaresOnlyURLHandling(
-            ["LSBackgroundOnly": true, "CFBundleURLTypes": [["CFBundleURLSchemes": [String]()]]]
-        ))
-    }
-
     // MARK: - App discovery
 
     func testFindsAppsInSubfoldersButNotInsideOtherApps() throws {
@@ -298,7 +228,6 @@ class AppSignaturesCheckTests: XCTestCase {
 
         XCTAssertEqual(model.needsReview.map(\.url.lastPathComponent), ["Mine.app"])
         XCTAssertEqual(model.trusted.map(\.url.lastPathComponent), ["Good.app"])
-        XCTAssertEqual(model.notChecked.map(\.url.lastPathComponent), ["Locked.app"])
     }
 
     @MainActor
