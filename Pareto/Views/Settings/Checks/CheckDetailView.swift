@@ -148,6 +148,18 @@ struct CheckDetailView: View {
                     }
                 }
 
+                if check is AppSignaturesCheck {
+                    Section(header: Text("Installed Apps")) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Remove or reinstall apps that don't have a trusted signature.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                            Divider()
+                            AppSignaturesSettingsView().padding(.vertical, 4)
+                        }
+                    }
+                }
+
                 if check.showSettingsWarnDiskAccess, !check.isRunnable {
                     Section(header: Text("Permissions Required")) {
                         VStack(alignment: .leading, spacing: 8) {

@@ -82,7 +82,7 @@ class AppSignaturesCheck: ParetoCheck {
 
     override var details: String {
         // Validating every app takes seconds, so only `checkPasses()` scans.
-        guard let results = cachedResults() else {
+        guard let results = lastScan else {
             return cachedDetails.isEmpty ? "- Not checked yet" : cachedDetails
         }
         let failures = Self.failures(in: results)
@@ -93,8 +93,8 @@ class AppSignaturesCheck: ParetoCheck {
     }
 
     override func checkPasses() -> Bool {
-        let results = scan()
-        for failure in Self.failures(in: results) {
+        let failures = Self.failures(in: scan())
+        for failure in failures {
             os_log(
                 "Untrusted app %{public}s: %{public}s",
                 log: Log.check,
@@ -102,7 +102,7 @@ class AppSignaturesCheck: ParetoCheck {
                 failure.reason
             )
         }
-        return Self.failures(in: results).isEmpty
+        return failures.isEmpty
     }
 
     // MARK: - Scanning
@@ -122,7 +122,8 @@ class AppSignaturesCheck: ParetoCheck {
         return results
     }
 
-    private func cachedResults() -> [ScanResult]? {
+    /// Results of the last scan in this session, nil before the check first ran.
+    var lastScan: [ScanResult]? {
         resultsLock.lock()
         defer { resultsLock.unlock() }
         return lastResults

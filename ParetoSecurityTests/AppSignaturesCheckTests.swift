@@ -212,4 +212,39 @@ class AppSignaturesCheckTests: XCTestCase {
 
         XCTAssertEqual(validations, 1)
     }
+
+    // MARK: - View model
+
+    @MainActor
+    func testViewModelGroupsApps() async throws {
+        try makeApp("Good")
+        try makeApp("Mine")
+        try makeApp("Locked")
+        let model = AppSignaturesViewModel(
+            check: check(statuses: ["Mine.app": .untrusted, "Locked.app": .unreadable])
+        )
+
+        await model.load()
+
+        XCTAssertEqual(model.needsReview.map(\.url.lastPathComponent), ["Mine.app"])
+        XCTAssertEqual(model.trusted.map(\.url.lastPathComponent), ["Good.app"])
+    }
+
+    @MainActor
+    func testViewModelReusesTheLastScan() async throws {
+        try makeApp("One")
+        var validations = 0
+        let check = AppSignaturesCheck(searchDirectories: [directory]) { _ in
+            validations += 1
+            return .trusted
+        }
+        _ = check.checkPasses()
+        let model = AppSignaturesViewModel(check: check)
+
+        await model.load()
+        XCTAssertEqual(validations, 1)
+
+        await model.load(rescan: true)
+        XCTAssertEqual(validations, 2)
+    }
 }
