@@ -3,19 +3,24 @@
 //  ParetoSecurityTests
 //
 
+import Defaults
 @testable import Pareto_Security
 import XCTest
 
 class AppSignaturesCheckTests: XCTestCase {
     private var directory: URL!
+    private var savedAllowList: [String] = []
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        savedAllowList = Defaults[.ignoredAppSignatures]
+        Defaults.reset(.ignoredAppSignatures)
     }
 
     override func tearDownWithError() throws {
         try? FileManager.default.removeItem(at: directory)
+        Defaults[.ignoredAppSignatures] = savedAllowList
     }
 
     // MARK: - Helpers
@@ -422,6 +427,77 @@ class AppSignaturesCheckTests: XCTestCase {
         _ = check.details
 
         XCTAssertEqual(validations, 1)
+    }
+
+    // MARK: - Allow list
+
+    func testAllowedAppDoesNotFailTheCheck() throws {
+        let app = try makeApp("Mine")
+        try makeApp("Other")
+        let check = check(statuses: ["Mine.app": .untrusted, "Other.app": .unsigned])
+        Defaults[.ignoredAppSignatures] = [app.path]
+
+        XCTAssertFalse(check.checkPasses())
+        XCTAssertEqual(check.details, "- Other.app: not signed")
+
+        Defaults[.ignoredAppSignatures] = [app.path, directory.appendingPathComponent("Other.app").path]
+        XCTAssertTrue(check.checkPasses())
+        XCTAssertEqual(check.details, "- Verified 0 app(s)\n- Allowed 2 app(s) by you")
+    }
+
+    func testAllowListChangesApplyWithoutANewScan() throws {
+        let app = try makeApp("Mine")
+        var scans = 0
+        let check = AppSignaturesCheck(searchDirectories: [directory]) { _ in
+            scans += 1
+            return .untrusted
+        }
+        XCTAssertFalse(check.checkPasses())
+
+        Defaults[.ignoredAppSignatures] = [app.path]
+        XCTAssertEqual(check.lastScan?.map(\.status), [.allowed])
+        Defaults[.ignoredAppSignatures] = []
+        XCTAssertEqual(check.lastScan?.map(\.status), [.untrusted])
+        XCTAssertEqual(scans, 1)
+    }
+
+    func testAllowListOnlyChangesFailingApps() throws {
+        let app = try makeApp("Good")
+        let results: [AppSignaturesCheck.ScanResult] = [(app: app, status: .trusted)]
+
+        let applied = AppSignaturesCheck.applyingAllowList(to: results, allowed: [app.path])
+
+        XCTAssertEqual(applied.map(\.status), [.trusted])
+    }
+
+    func testAllowListMatchesTheSameAppThroughASymlink() throws {
+        let app = try makeApp("Mine")
+        let link = directory.appendingPathComponent("Link.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: app)
+
+        XCTAssertTrue(AppSignaturesCheck.isAllowed(app, by: [link.path]))
+        XCTAssertTrue(AppSignaturesCheck.isAllowed(app, by: [app.resolvingSymlinksInPath().path]))
+        XCTAssertFalse(AppSignaturesCheck.isAllowed(app, by: [directory.appendingPathComponent("Other.app").path]))
+        XCTAssertFalse(AppSignaturesCheck.isAllowed(app, by: ["Mine.app"]))
+    }
+
+    @MainActor
+    func testViewModelAllowsAndRevokes() async throws {
+        let app = try makeApp("Mine")
+        let model = AppSignaturesViewModel(check: check(statuses: ["Mine.app": .untrusted]))
+        await model.load()
+        let row = try XCTUnwrap(model.needsReview.first)
+
+        await model.allow(row)
+        XCTAssertEqual(Defaults[.ignoredAppSignatures].count, 1)
+        XCTAssertTrue(AppSignaturesCheck.isAllowed(app, by: Defaults[.ignoredAppSignatures]))
+        XCTAssertTrue(model.needsReview.isEmpty)
+        XCTAssertEqual(model.allowedByUser.map(\.url.lastPathComponent), ["Mine.app"])
+        XCTAssertTrue(model.showRerunNotice)
+
+        try await model.revoke(XCTUnwrap(model.allowedByUser.first))
+        XCTAssertEqual(Defaults[.ignoredAppSignatures], [])
+        XCTAssertEqual(model.needsReview.map(\.url.lastPathComponent), ["Mine.app"])
     }
 
     // MARK: - View model

@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import Defaults
 import Foundation
 import SwiftUI
 
@@ -22,6 +23,7 @@ final class AppSignaturesViewModel: ObservableObject {
 
     @Published var apps: [App] = []
     @Published var isLoading = false
+    @Published var showRerunNotice = false
 
     private let check: AppSignaturesCheck
 
@@ -35,6 +37,10 @@ final class AppSignaturesViewModel: ObservableObject {
 
     var trusted: [App] {
         apps.filter { $0.status == .trusted }
+    }
+
+    var allowedByUser: [App] {
+        apps.filter { $0.status == .allowed }
     }
 
     var shims: [App] {
@@ -58,6 +64,24 @@ final class AppSignaturesViewModel: ObservableObject {
         apps = results.map { App(url: $0.app, status: $0.status) }
         isLoading = false
     }
+
+    func allow(_ app: App) async {
+        var list = Defaults[.ignoredAppSignatures]
+        if !AppSignaturesCheck.isAllowed(app.url, by: list) {
+            list.append(app.url.path)
+            Defaults[.ignoredAppSignatures] = list.sorted()
+        }
+        showRerunNotice = true
+        await load()
+    }
+
+    func revoke(_ app: App) async {
+        Defaults[.ignoredAppSignatures] = Defaults[.ignoredAppSignatures].filter {
+            !AppSignaturesCheck.isAllowed(app.url, by: [$0])
+        }
+        showRerunNotice = true
+        await load()
+    }
 }
 
 struct AppSignaturesSettingsView: View {
@@ -75,6 +99,20 @@ struct AppSignaturesSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if model.showRerunNotice {
+                HStack(alignment: .top, spacing: 8) {
+                    Image(systemName: "info.circle.fill").foregroundColor(.orange)
+                    Text("Allowed apps updated. Rerun checks to refresh the report.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                    Spacer()
+                    Button("Dismiss") { model.showRerunNotice = false }.buttonStyle(.link)
+                }
+                .padding(8)
+                .background(Color(NSColor.controlBackgroundColor))
+                .cornerRadius(6)
+            }
+
             if model.isLoading, model.apps.isEmpty {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
@@ -82,6 +120,20 @@ struct AppSignaturesSettingsView: View {
                 }
             } else {
                 needsReviewSection
+                if !model.allowedByUser.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Allowed by you")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.secondary)
+                        ForEach(model.allowedByUser) { app in
+                            AppSignatureRow(app: app) {
+                                Button("Revoke") { Task { await model.revoke(app) } }
+                                    .controlSize(.small)
+                                    .help("Make this app need your review again")
+                            }
+                        }
+                    }
+                }
                 group("Web apps and launchers (\(model.shims.count))", apps: model.shims, isExpanded: $showShims)
                 group("Trusted signature (\(model.trusted.count))", apps: model.trusted, isExpanded: $showTrusted)
                 group("Not checked (\(model.notChecked.count))", apps: model.notChecked, isExpanded: $showNotChecked)
@@ -90,7 +142,8 @@ struct AppSignaturesSettingsView: View {
             Text("Apps from Apple, the App Store and identified developers have a trusted signature. "
                 + "An app that is not signed, is signed without an Apple-issued certificate, or was changed "
                 + "after signing needs your review: reinstall it from its developer or move it to the Trash, "
-                + "then rerun checks. Web apps installed by a browser and launchers that only run "
+                + "then rerun checks. Allow an app only if you know where it comes from: it stays allowed "
+                + "at that location even when it is replaced or updated. Web apps installed by a browser and launchers that only run "
                 + "a trusted app's own code are listed, but do not fail the check.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
@@ -112,7 +165,7 @@ struct AppSignaturesSettingsView: View {
             DisclosureGroup(isExpanded: isExpanded) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(apps) { app in
-                        AppSignatureRow(app: app)
+                        AppSignatureRow(app: app) { EmptyView() }
                     }
                 }
                 .padding(.top, 6)
@@ -136,15 +189,20 @@ struct AppSignaturesSettingsView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.secondary)
                 ForEach(model.needsReview) { app in
-                    AppSignatureRow(app: app)
+                    AppSignatureRow(app: app) {
+                        Button("Allow") { Task { await model.allow(app) } }
+                            .controlSize(.small)
+                            .help("Keep this app without failing the check")
+                    }
                 }
             }
         }
     }
 }
 
-private struct AppSignatureRow: View {
+private struct AppSignatureRow<Accessory: View>: View {
     let app: AppSignaturesViewModel.App
+    @ViewBuilder let accessory: () -> Accessory
 
     private var name: String {
         let display = FileManager.default.displayName(atPath: app.url.path)
@@ -157,7 +215,7 @@ private struct AppSignatureRow: View {
 
     private var badge: String? {
         switch app.status {
-        case .trusted:
+        case .trusted, .allowed:
             nil
         case .shim(.webApp):
             "Web app"
@@ -211,6 +269,7 @@ private struct AppSignatureRow: View {
                     .cornerRadius(4)
                     .help(badgeHelp)
             }
+            accessory()
             Button("Locate") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
                 .controlSize(.small)
                 .help("Show this app in Finder")

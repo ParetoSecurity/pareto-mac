@@ -5,6 +5,7 @@
 //  Created by Janez Troha on 18/12/2026.
 //
 
+import Defaults
 import Foundation
 import os.log
 import Security
@@ -25,6 +26,8 @@ class AppSignaturesCheck: ParetoCheck {
         case invalid(reason: String)
         /// Generated around code of a trusted-signed app, with nothing else in the bundle that can run.
         case shim(ShimKind)
+        /// Has no trusted signature, but the user allowed it.
+        case allowed
         /// The app could not be read, so nothing is known about its signature.
         case unreadable
 
@@ -37,7 +40,7 @@ class AppSignaturesCheck: ParetoCheck {
 
         var failureReason: String? {
             switch self {
-            case .trusted, .shim, .unreadable:
+            case .trusted, .shim, .allowed, .unreadable:
                 nil
             case .unsigned:
                 "not signed"
@@ -97,8 +100,10 @@ class AppSignaturesCheck: ParetoCheck {
         let failures = Self.failures(in: results)
         if failures.isEmpty {
             let shims = results.count(where: { $0.status.isShim })
+            let allowed = results.count(where: { $0.status == .allowed })
             return "- Verified \(results.count(where: { $0.status == .trusted })) app(s)"
                 + (shims > 0 ? "\n- Listed \(shims) web app(s) and launcher(s) of trusted apps" : "")
+                + (allowed > 0 ? "\n- Allowed \(allowed) app(s) by you" : "")
         }
         return failures.map { "- \($0.app.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
     }
@@ -130,14 +135,38 @@ class AppSignaturesCheck: ParetoCheck {
         resultsLock.lock()
         lastResults = results
         resultsLock.unlock()
-        return results
+        return Self.applyingAllowList(to: results)
     }
 
     /// Results of the last scan in this session, nil before the check first ran.
+    /// The allow list is applied on every read, so a change to it needs no new scan.
     var lastScan: [ScanResult]? {
         resultsLock.lock()
         defer { resultsLock.unlock() }
-        return lastResults
+        return lastResults.map { Self.applyingAllowList(to: $0) }
+    }
+
+    // MARK: - Allow list
+
+    /// Apps the user allowed keep their place in the list but no longer fail the check.
+    static func applyingAllowList(
+        to results: [ScanResult],
+        allowed: [String] = Defaults[.ignoredAppSignatures]
+    ) -> [ScanResult] {
+        guard !allowed.isEmpty else {
+            return results
+        }
+        return results.map { result in
+            guard result.status.failureReason != nil, isAllowed(result.app, by: allowed) else {
+                return result
+            }
+            return (app: result.app, status: .allowed)
+        }
+    }
+
+    static func isAllowed(_ app: URL, by allowed: [String]) -> Bool {
+        let path = app.resolvingSymlinksInPath().path
+        return allowed.contains { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path == path }
     }
 
     /// App bundles in the search directories and one level of subfolders

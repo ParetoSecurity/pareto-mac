@@ -58,6 +58,7 @@ extension Defaults.Keys {
     static let ignoredUserAccounts = Key<[String]>("ignoredUserAccounts", default: [], suite: extensionDefaults)
     static let ignoredSSHKeys = Key<[String]>("ignoredSSHKeys", default: [], suite: extensionDefaults)
     static let ignoredFirewallApps = Key<[String]>("ignoredFirewallApps", default: [], suite: extensionDefaults)
+    static let ignoredAppSignatures = Key<[String]>("ignoredAppSignatures", default: [], suite: extensionDefaults)
 }
 
 public extension Defaults {
