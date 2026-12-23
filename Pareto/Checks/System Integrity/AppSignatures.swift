@@ -23,12 +23,21 @@ class AppSignaturesCheck: ParetoCheck {
         case untrusted
         /// The signature does not match the app, e.g. it was modified after signing.
         case invalid(reason: String)
+        /// Generated around code of a trusted-signed app, with nothing else in the bundle that can run.
+        case shim(ShimKind)
         /// The app could not be read, so nothing is known about its signature.
         case unreadable
 
+        var isShim: Bool {
+            if case .shim = self {
+                return true
+            }
+            return false
+        }
+
         var failureReason: String? {
             switch self {
-            case .trusted, .unreadable:
+            case .trusted, .shim, .unreadable:
                 nil
             case .unsigned:
                 "not signed"
@@ -87,7 +96,9 @@ class AppSignaturesCheck: ParetoCheck {
         }
         let failures = Self.failures(in: results)
         if failures.isEmpty {
+            let shims = results.count(where: { $0.status.isShim })
             return "- Verified \(results.count(where: { $0.status == .trusted })) app(s)"
+                + (shims > 0 ? "\n- Listed \(shims) web app(s) and launcher(s) of trusted apps" : "")
         }
         return failures.map { "- \($0.app.lastPathComponent): \($0.reason)" }.joined(separator: "\n")
     }
@@ -163,33 +174,46 @@ class AppSignaturesCheck: ParetoCheck {
     /// Validates the signature against Apple's trust anchor. Resources are not
     /// re-hashed: that takes tens of seconds for large apps, while the
     /// signature, certificate chain and main executable are still verified.
-    static func signatureStatus(of app: URL) -> SignatureStatus {
+    /// nil: the code could not be read.
+    static func validity(of code: URL) -> OSStatus? {
         var staticCode: SecStaticCode?
-        let created = SecStaticCodeCreateWithPath(app as CFURL, [], &staticCode)
+        let created = SecStaticCodeCreateWithPath(code as CFURL, [], &staticCode)
         guard created == errSecSuccess, let staticCode else {
-            os_log("Cannot read %{public}s: %{public}d", log: Log.check, app.path, created)
-            return .unreadable
+            os_log("Cannot read %{public}s: %{public}d", log: Log.check, code.path, created)
+            return nil
         }
 
         var requirement: SecRequirement?
         guard SecRequirementCreateWithString("anchor apple generic" as CFString, [], &requirement) == errSecSuccess,
               let requirement
         else {
-            return .unreadable
+            return nil
         }
 
-        let flags = SecCSFlags(rawValue: kSecCSDoNotValidateResources)
-        let status = SecStaticCodeCheckValidity(staticCode, flags, requirement)
+        return SecStaticCodeCheckValidity(staticCode, SecCSFlags(rawValue: kSecCSDoNotValidateResources), requirement)
+    }
+
+    static func signatureStatus(of app: URL) -> SignatureStatus {
+        guard let status = validity(of: app) else {
+            return .unreadable
+        }
         switch status {
         case errSecSuccess:
             return .trusted
+        case errSecCSStaticCodeNotFound, errSecCSInternalError, errSecCSResourcesNotFound:
+            os_log("Cannot validate %{public}s: %{public}d", log: Log.check, app.path, status)
+            return .unreadable
+        default:
+            break
+        }
+        if let kind = shimKind(of: app) {
+            return .shim(kind)
+        }
+        switch status {
         case errSecCSUnsigned:
             return .unsigned
         case errSecCSReqFailed:
             return .untrusted
-        case errSecCSStaticCodeNotFound, errSecCSInternalError, errSecCSResourcesNotFound:
-            os_log("Cannot validate %{public}s: %{public}d", log: Log.check, app.path, status)
-            return .unreadable
         default:
             let message = SecCopyErrorMessageString(status, nil) as String? ?? "error \(status)"
             return .invalid(reason: message)

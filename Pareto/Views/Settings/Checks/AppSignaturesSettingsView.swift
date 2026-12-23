@@ -37,6 +37,14 @@ final class AppSignaturesViewModel: ObservableObject {
         apps.filter { $0.status == .trusted }
     }
 
+    var shims: [App] {
+        apps.filter(\.status.isShim)
+    }
+
+    var notChecked: [App] {
+        apps.filter { $0.status == .unreadable }
+    }
+
     /// Shows the last scan when there is one; validating every app takes seconds.
     func load(rescan: Bool = false) async {
         if isLoading {
@@ -55,6 +63,8 @@ final class AppSignaturesViewModel: ObservableObject {
 struct AppSignaturesSettingsView: View {
     @StateObject private var model: AppSignaturesViewModel
     @State private var showTrusted: Bool
+    @State private var showNotChecked = false
+    @State private var showShims = false
     private let loadsOnAppear: Bool
 
     init(model: AppSignaturesViewModel? = nil, showTrusted: Bool = false) {
@@ -72,26 +82,16 @@ struct AppSignaturesSettingsView: View {
                 }
             } else {
                 needsReviewSection
-                if !model.trusted.isEmpty {
-                    DisclosureGroup(isExpanded: $showTrusted) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ForEach(model.trusted) { app in
-                                AppSignatureRow(app: app)
-                            }
-                        }
-                        .padding(.top, 6)
-                    } label: {
-                        Text("Trusted signature (\(model.trusted.count))")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(.secondary)
-                    }
-                }
+                group("Web apps and launchers (\(model.shims.count))", apps: model.shims, isExpanded: $showShims)
+                group("Trusted signature (\(model.trusted.count))", apps: model.trusted, isExpanded: $showTrusted)
+                group("Not checked (\(model.notChecked.count))", apps: model.notChecked, isExpanded: $showNotChecked)
             }
 
             Text("Apps from Apple, the App Store and identified developers have a trusted signature. "
                 + "An app that is not signed, is signed without an Apple-issued certificate, or was changed "
                 + "after signing needs your review: reinstall it from its developer or move it to the Trash, "
-                + "then rerun checks.")
+                + "then rerun checks. Web apps installed by a browser and launchers that only run "
+                + "a trusted app's own code are listed, but do not fail the check.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -103,6 +103,24 @@ struct AppSignaturesSettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .runChecksFinished)) { _ in
             Task { await model.load() }
+        }
+    }
+
+    @ViewBuilder
+    private func group(_ title: String, apps: [AppSignaturesViewModel.App], isExpanded: Binding<Bool>) -> some View {
+        if !apps.isEmpty {
+            DisclosureGroup(isExpanded: isExpanded) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(apps) { app in
+                        AppSignatureRow(app: app)
+                    }
+                }
+                .padding(.top, 6)
+            } label: {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.secondary)
+            }
         }
     }
 
@@ -139,14 +157,33 @@ private struct AppSignatureRow: View {
 
     private var badge: String? {
         switch app.status {
-        case .trusted, .unreadable:
+        case .trusted:
             nil
+        case .shim(.webApp):
+            "Web app"
+        case .shim(.launcher):
+            "Launcher"
+        case .unreadable:
+            "Unreadable"
         case .unsigned:
             "Not signed"
         case .untrusted:
             "Not Apple-issued"
         case .invalid:
             "Modified"
+        }
+    }
+
+    private var badgeHelp: String {
+        switch app.status {
+        case .shim(.webApp):
+            "Installed by a browser. It runs the loader of that browser, which has a trusted signature."
+        case .shim(.launcher):
+            "Generated around the executable of a trusted app. It holds no other code."
+        case .unreadable:
+            "Pareto Security could not read this app."
+        default:
+            app.status.failureReason ?? ""
         }
     }
 
@@ -172,7 +209,7 @@ private struct AppSignatureRow: View {
                     .padding(.vertical, 2)
                     .background(Color.secondary.opacity(0.15))
                     .cornerRadius(4)
-                    .help(app.status.failureReason ?? "")
+                    .help(badgeHelp)
             }
             Button("Locate") { NSWorkspace.shared.activateFileViewerSelecting([app.url]) }
                 .controlSize(.small)

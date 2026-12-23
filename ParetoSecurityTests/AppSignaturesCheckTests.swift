@@ -120,6 +120,217 @@ class AppSignaturesCheckTests: XCTestCase {
         XCTAssertEqual(check.details, "- AdHoc.app: not signed with an Apple-issued certificate")
     }
 
+    // MARK: - Shims
+
+    /// plutil is Apple-signed with an Info.plist embedded in the binary, so a
+    /// generated bundle around it fails Info.plist validation like real launchers do.
+    private let signedTool = URL(fileURLWithPath: "/usr/bin/plutil")
+
+    private func makeBundle(_ name: String, executable: String, info extra: [String: Any] = [:]) throws -> URL {
+        let app = directory.appendingPathComponent("\(name).app")
+        try FileManager.default.createDirectory(
+            at: app.appendingPathComponent("Contents/MacOS"),
+            withIntermediateDirectories: true
+        )
+        var info: [String: Any] = [
+            "CFBundleIdentifier": "niteo.co.tests.\(name)",
+            "CFBundleExecutable": executable,
+            "CFBundlePackageType": "APPL",
+        ]
+        info.merge(extra) { _, new in new }
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: app.appendingPathComponent("Contents/Info.plist"))
+        return app
+    }
+
+    private func addResource(_ path: String, to app: URL) throws {
+        let file = app.appendingPathComponent("Contents/Resources").appendingPathComponent(path)
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: file)
+    }
+
+    /// A bundle like the URL handlers command-line tools generate around their own binary.
+    private func makeLauncher(_ name: String, executable: URL, info: [String: Any] = [:]) throws -> URL {
+        let app = try makeBundle(name, executable: "tool", info: info)
+        try FileManager.default.createSymbolicLink(
+            at: app.appendingPathComponent("Contents/MacOS/tool"),
+            withDestinationURL: executable
+        )
+        return app
+    }
+
+    func testLauncherForTrustedExecutableIsListedAndPasses() throws {
+        let app = try makeLauncher("Handler", executable: signedTool)
+        try addResource("app.icns", to: app)
+
+        XCTAssertEqual(AppSignaturesCheck.signatureStatus(of: app), .shim(.launcher))
+        let check = AppSignaturesCheck(searchDirectories: [directory])
+        XCTAssertTrue(check.checkPasses())
+        XCTAssertEqual(check.details, "- Verified 0 app(s)\n- Listed 1 web app(s) and launcher(s) of trusted apps")
+    }
+
+    func testLauncherHoldingACopyOfATrustedExecutableIsAShim() throws {
+        let app = try makeBundle("Copy", executable: "tool")
+        try FileManager.default.copyItem(at: signedTool, to: app.appendingPathComponent("Contents/MacOS/tool"))
+
+        XCTAssertEqual(AppSignaturesCheck.signatureStatus(of: app), .shim(.launcher))
+    }
+
+    func testBundleWithSymlinkedResourcesIsNotAShim() throws {
+        let scripts = directory.appendingPathComponent("payload")
+        try FileManager.default.createDirectory(at: scripts, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: scripts.appendingPathComponent("main.scpt"))
+        for link in ["Contents/Resources", "Contents/Resources/en.lproj", "Contents/Resources/app.icns"] {
+            let app = try makeLauncher("Linked", executable: signedTool)
+            let target = app.appendingPathComponent(link)
+            try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: target, withDestinationURL: scripts)
+
+            XCTAssertNil(AppSignaturesCheck.shimKind(of: app), link)
+            try FileManager.default.removeItem(at: app)
+        }
+    }
+
+    func testLauncherForUntrustedExecutableFails() throws {
+        let tool = directory.appendingPathComponent("tool")
+        try FileManager.default.copyItem(at: signedTool, to: tool)
+        try codesign(["--force", "--sign", "-", tool.path])
+        let app = try makeLauncher("Fake", executable: tool)
+
+        XCTAssertNotNil(AppSignaturesCheck.signatureStatus(of: app).failureReason)
+    }
+
+    func testBundleWithOtherCodeIsNotAShim() throws {
+        for extra in ["Scripts/main.scpt", "helper.sh", "lib.dylib", "en.lproj/Main.nib"] {
+            let app = try makeLauncher("Full", executable: signedTool)
+            try addResource(extra, to: app)
+
+            XCTAssertNil(AppSignaturesCheck.shimKind(of: app), extra)
+            XCTAssertNotNil(AppSignaturesCheck.signatureStatus(of: app).failureReason, extra)
+            try FileManager.default.removeItem(at: app)
+        }
+    }
+
+    func testBundleWithSecondExecutableIsNotAShim() throws {
+        let app = try makeLauncher("Two", executable: signedTool)
+        try FileManager.default.copyItem(
+            at: URL(fileURLWithPath: "/usr/bin/true"),
+            to: app.appendingPathComponent("Contents/MacOS/other")
+        )
+
+        XCTAssertNil(AppSignaturesCheck.shimKind(of: app))
+    }
+
+    func testLauncherWithEnvironmentIsNotAShim() throws {
+        let app = try makeLauncher(
+            "Env",
+            executable: signedTool,
+            info: ["LSEnvironment": ["DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]]
+        )
+
+        XCTAssertNil(AppSignaturesCheck.shimKind(of: app))
+    }
+
+    func testAdHocSignedAppIsNotAShim() throws {
+        let app = try makeApp("AdHoc")
+        try codesign(["--force", "--sign", "-", app.path])
+
+        XCTAssertNil(AppSignaturesCheck.shimKind(of: app))
+    }
+
+    // MARK: - Browser web apps
+
+    private let browserID = "niteo.co.tests.browser"
+
+    /// A browser bundle that ships `loader` as its web app loader.
+    private func makeBrowser(loader: URL) throws -> URL {
+        let browser = directory.appendingPathComponent("Browser.app")
+        let helpers = browser.appendingPathComponent("Contents/Frameworks/Browser Framework.framework/Versions/1/Helpers")
+        try FileManager.default.createDirectory(at: helpers, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: loader, to: helpers.appendingPathComponent("app_mode_loader"))
+        return browser
+    }
+
+    /// A web app like Chromium generates: a copy of the loader, signed ad hoc.
+    private func makeWebApp(_ name: String, loader: URL, info extra: [String: Any] = [:]) throws -> URL {
+        var info: [String: Any] = [
+            "CrBundleIdentifier": browserID,
+            "CrAppModeShortcutID": "abcdef",
+            "LSEnvironment": ["MallocNanoZone": "0"],
+        ]
+        info.merge(extra) { _, new in new }
+        let app = try makeBundle(name, executable: "app_mode_loader", info: info)
+        try FileManager.default.copyItem(at: loader, to: app.appendingPathComponent("Contents/MacOS/app_mode_loader"))
+        try addResource("app.icns", to: app)
+        try addResource("en-US.lproj/InfoPlist.strings", to: app)
+        try codesign(["--force", "--sign", "-", app.path])
+        return app
+    }
+
+    private func webAppKind(_ app: URL, browser: URL?, trusted: Bool = true) -> AppSignaturesCheck.ShimKind? {
+        AppSignaturesCheck.shimKind(
+            of: app,
+            browser: { $0 == self.browserID ? browser : nil },
+            isTrusted: { _ in trusted }
+        )
+    }
+
+    func testWebAppRunningTheBrowsersLoaderIsAShim() throws {
+        let browser = try makeBrowser(loader: signedTool)
+        let app = try makeWebApp("Site", loader: signedTool)
+
+        XCTAssertEqual(AppSignaturesCheck.validity(of: app), errSecCSReqFailed)
+        XCTAssertEqual(webAppKind(app, browser: browser), .webApp)
+    }
+
+    func testWebAppWithAnotherLoaderIsNotAShim() throws {
+        let browser = try makeBrowser(loader: signedTool)
+        let app = try makeWebApp("Site", loader: URL(fileURLWithPath: "/usr/bin/true"))
+
+        XCTAssertNil(webAppKind(app, browser: browser))
+    }
+
+    func testWebAppNeedsAnInstalledTrustedBrowser() throws {
+        let browser = try makeBrowser(loader: signedTool)
+        let app = try makeWebApp("Site", loader: signedTool)
+
+        XCTAssertNil(webAppKind(app, browser: nil))
+        XCTAssertNil(webAppKind(app, browser: browser, trusted: false))
+        // The real lookup finds no browser with this identifier
+        XCTAssertEqual(AppSignaturesCheck.signatureStatus(of: app), .untrusted)
+    }
+
+    func testWebAppWithOtherEnvironmentOrFilesIsNotAShim() throws {
+        let browser = try makeBrowser(loader: signedTool)
+        let environment = try makeWebApp(
+            "Env",
+            loader: signedTool,
+            info: ["LSEnvironment": ["MallocNanoZone": "0", "DYLD_INSERT_LIBRARIES": "/tmp/x.dylib"]]
+        )
+        let files = try makeWebApp("Files", loader: signedTool)
+        try addResource("run.sh", to: files)
+
+        XCTAssertNil(webAppKind(environment, browser: browser))
+        XCTAssertNil(webAppKind(files, browser: browser))
+    }
+
+    func testLoaderMatchIgnoresOnlyTheSignature() throws {
+        let copy = directory.appendingPathComponent("loader")
+        try FileManager.default.copyItem(at: signedTool, to: copy)
+        try codesign(["--force", "--sign", "-", copy.path])
+        XCTAssertNotEqual(try Data(contentsOf: copy), try Data(contentsOf: signedTool))
+        XCTAssertTrue(AppSignaturesCheck.loaderMatches(copy, anyOf: [signedTool]))
+
+        // One changed byte of code
+        var data = try Data(contentsOf: copy)
+        data[data.count / 2] ^= 0xFF
+        try data.write(to: copy)
+        XCTAssertFalse(AppSignaturesCheck.loaderMatches(copy, anyOf: [signedTool]))
+
+        XCTAssertFalse(AppSignaturesCheck.loaderMatches(copy, anyOf: []))
+        XCTAssertNil(AppSignaturesCheck.unsignedDigests(of: directory.appendingPathComponent("Missing")))
+    }
+
     // MARK: - App discovery
 
     func testFindsAppsInSubfoldersButNotInsideOtherApps() throws {
@@ -220,14 +431,17 @@ class AppSignaturesCheckTests: XCTestCase {
         try makeApp("Good")
         try makeApp("Mine")
         try makeApp("Locked")
+        try makeApp("Site")
         let model = AppSignaturesViewModel(
-            check: check(statuses: ["Mine.app": .untrusted, "Locked.app": .unreadable])
+            check: check(statuses: ["Mine.app": .untrusted, "Locked.app": .unreadable, "Site.app": .shim(.webApp)])
         )
 
         await model.load()
 
         XCTAssertEqual(model.needsReview.map(\.url.lastPathComponent), ["Mine.app"])
         XCTAssertEqual(model.trusted.map(\.url.lastPathComponent), ["Good.app"])
+        XCTAssertEqual(model.notChecked.map(\.url.lastPathComponent), ["Locked.app"])
+        XCTAssertEqual(model.shims.map(\.url.lastPathComponent), ["Site.app"])
     }
 
     @MainActor
