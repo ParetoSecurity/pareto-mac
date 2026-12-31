@@ -273,6 +273,7 @@ class PackageManagerSupplyChainCheck: ParetoCheck {
         ".asdf/shims",
         "Library/pnpm",
         "Library/pnpm/bin",
+        ".local/share/fnm/aliases/default/bin",
         "Library/Application Support/fnm/aliases/default/bin",
     ]
 

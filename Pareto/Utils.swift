@@ -222,7 +222,7 @@ enum CheckCommand {
         let home = URL(fileURLWithPath: canonicalPath(homeDirectory.path))
         let systemDirectories = ["/Library/Apple", "/Library/Developer", "/Library/Frameworks", "/Library/Python", "/Library/Ruby", "/System", "/bin", "/etc/mise", "/nix/store", "/opt/homebrew", "/opt/local", "/sbin", "/usr"]
         let configDirectories = [".config/conda", ".config/mise", ".config/pdm", ".config/pip", ".config/pypoetry", ".mise", "Library/Application Support/pdm", "Library/Application Support/pypoetry"]
-        let toolDirectories = configDirectories + [".asdf", ".bun", ".cache/node/corepack", ".cargo", ".deno", ".local/bin", ".local/lib", ".local/pipx", ".local/share/mise", ".local/share/pipx", ".local/share/uv", ".npm-global", ".nvm", ".pyenv", ".rbenv", ".rvm", ".volta", ".yarn", "Library/Application Support/fnm", "Library/Python", "Library/pnpm", "anaconda3", "miniconda3", "miniforge3"]
+        let toolDirectories = configDirectories + [".asdf", ".bun", ".cache/node/corepack", ".cargo", ".deno", ".local/bin", ".local/lib", ".local/pipx", ".local/share/fnm", ".local/share/mise", ".local/share/pipx", ".local/share/uv", ".npm-global", ".nvm", ".pyenv", ".rbenv", ".rvm", ".volta", ".yarn", "Library/Application Support/fnm", "Library/Python", "Library/pnpm", "anaconda3", "miniconda3", "miniforge3"]
         // mise also reads its config from the home directory itself; when that
         // read is blocked every mise shim fails, and with it every version.
         // https://mise.jdx.dev/configuration.html

@@ -562,6 +562,31 @@ class PackageManagerSupplyChainTests: XCTestCase {
         }
     }
 
+    /// fnm keeps Node.js in ~/.local/share/fnm by default and in Application
+    /// Support for older installs; the default alias links to the version.
+    func testReadsNpmVersionFromFnmDirectories() throws {
+        for base in [".local/share/fnm", "Library/Application Support/fnm"] {
+            let home = try temporaryHome().resolvingSymlinksInPath()
+            let fnm = home.appendingPathComponent(base)
+            let installation = fnm.appendingPathComponent("node-versions/v24.0.0/installation")
+            let bin = installation.appendingPathComponent("bin")
+            for directory in [bin, installation.appendingPathComponent("lib"), fnm.appendingPathComponent("aliases")] {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            }
+            try FileManager.default.createSymbolicLink(at: fnm.appendingPathComponent("aliases/default"), withDestinationURL: installation)
+            // Like npm, the executable needs files next to it, not only itself.
+            try "99.0.0".write(to: installation.appendingPathComponent("lib/version"), atomically: true, encoding: .utf8)
+            let npm = bin.appendingPathComponent("npm")
+            try "#!/bin/sh\ncat \"$(dirname \"$0\")/../lib/version\"\n".write(to: npm, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: npm.path)
+            try "min-release-age=2\nsave-exact=true\n".write(to: home.appendingPathComponent(".npmrc"), atomically: true, encoding: .utf8)
+            let check = PackageManagerSupplyChainCheck(homeDirectory: home, installedBinaries: ["npm"], systemInstallPrefixes: [])
+
+            XCTAssertTrue(check.checkPasses(), "\(base): \(check.details)")
+            XCTAssertFalse(check.hasError, base)
+        }
+    }
+
     func testSandboxedCommandsCannotReadPrivateFilesOrFollowInstallationSymlinks() throws {
         let home = try temporaryHome().resolvingSymlinksInPath()
         let secret = home.appendingPathComponent("private-data")
