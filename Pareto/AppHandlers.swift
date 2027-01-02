@@ -809,13 +809,7 @@ class AppHandlers: NSObject, ObservableObject, NetworkHandlerObserver {
                 let inviteID = url.queryParams()["invite_id"] ?? ""
                 let host = url.queryParams()["host"] ?? ""
 
-                // host is untrusted input from an external URL; only honor it in pre-release builds.
-                // https://github.com/teamniteo/pareto/issues/863
-                if !host.isEmpty, Defaults.betaChannelComputed {
-                    Defaults[.teamAPI] = host
-                } else {
-                    Defaults[.teamAPI] = "https://cloud.paretosecurity.com"
-                }
+                Defaults[.teamAPI] = Team.enrollmentHost(requested: host)
 
                 if inviteID.isEmpty {
                     DispatchQueue.main.async {
