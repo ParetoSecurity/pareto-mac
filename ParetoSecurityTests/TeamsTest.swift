@@ -179,6 +179,21 @@ class TeamsTest: XCTestCase {
         XCTAssertFalse(Defaults.shouldShowDeviceRemovedAlert())
     }
 
+    func testEnrollmentHostIgnoresOverrideInReleaseBuilds() {
+        XCTAssertEqual(
+            Team.enrollmentHost(requested: "http://attacker.example.com", allowOverride: false),
+            "https://cloud.paretosecurity.com"
+        )
+    }
+
+    func testEnrollmentHostHonorsOverrideInDebugBuilds() {
+        XCTAssertEqual(
+            Team.enrollmentHost(requested: "https://staging.example.com", allowOverride: true),
+            "https://staging.example.com"
+        )
+        XCTAssertEqual(Team.enrollmentHost(requested: "", allowOverride: true), "https://cloud.paretosecurity.com")
+    }
+
     func testDeviceLinkInvalidStatusCodes() {
         XCTAssertTrue(Team.isDeviceLinkInvalidStatusCode(401))
         XCTAssertTrue(Team.isDeviceLinkInvalidStatusCode(404))

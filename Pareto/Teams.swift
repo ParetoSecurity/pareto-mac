@@ -184,6 +184,20 @@ enum Team {
         }
     }
 
+    /// Only debug builds may enroll against another server: the host comes from an external URL.
+    /// https://github.com/teamniteo/pareto/issues/863
+    static var allowsHostOverride: Bool {
+        #if DEBUG
+            true
+        #else
+            false
+        #endif
+    }
+
+    static func enrollmentHost(requested: String, allowOverride: Bool = allowsHostOverride) -> String {
+        allowOverride && !requested.isEmpty ? requested : "https://cloud.paretosecurity.com"
+    }
+
     static func enrollDevice(inviteID: String, completion: @escaping (Result<(String, String), Swift.Error>) -> Void) {
         let request = DeviceEnrollmentRequest(inviteID: inviteID, device: ReportingDevice.current())
         let headers: HTTPHeaders = [

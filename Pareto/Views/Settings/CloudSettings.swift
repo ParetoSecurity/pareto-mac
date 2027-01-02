@@ -227,9 +227,11 @@ struct TeamSettingsView: View {
                         } footer: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("DEBUG: Enter a paretosecurity:// URL to trigger device linking").font(.footnote)
-                                Text("Host parameter options:").font(.footnote).fontWeight(.medium)
-                                Text("• Default (cloud): paretosecurity://linkDevice/?invite_id=123").font(.footnote)
-                                Text("• Complete URL: paretosecurity://linkDevice/?invite_id=123&host=https://api.example.com").font(.footnote)
+                                #if DEBUG
+                                    Text("Host parameter options:").font(.footnote).fontWeight(.medium)
+                                    Text("• Default (cloud): paretosecurity://linkDevice/?invite_id=123").font(.footnote)
+                                    Text("• Complete URL: paretosecurity://linkDevice/?invite_id=123&host=https://api.example.com").font(.footnote)
+                                #endif
                             }
                         }
                     }
